@@ -5,6 +5,7 @@ This module tests the CostRate and CostCentre models including creation,
 string representations, hierarchical MPTT structure, and the default rate logic,
 as well as the costings views.
 """
+
 # Python imports
 import inspect
 from datetime import date

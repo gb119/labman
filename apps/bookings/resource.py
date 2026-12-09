@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Import Export Resources for bookings."""
+
 # external imports
 from accounts.models import Account, Role
 from accounts.resource import AccountWidget

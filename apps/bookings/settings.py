@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Define configurable field types and defaults for the bookings application."""
+
 # Python imports
 from datetime import time
 

@@ -6,6 +6,7 @@ It uses PostgreSQL (required for django.contrib.postgres features), disables ext
 authentication backends that require network infrastructure, and configures a minimal
 set of logging handlers to avoid file I/O during tests.
 """
+
 # Python imports
 import os
 import sys

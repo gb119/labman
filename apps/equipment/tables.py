@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Table classes for LabMAN."""
+
 # Python imports
 from datetime import (
     date as Date,

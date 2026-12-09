@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Discover application API modules and combine their URL patterns."""
+
 __all__ = ["urlpatterns"]
 # Python imports
 from pathlib import Path

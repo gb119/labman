@@ -5,6 +5,7 @@ This module provides specialised widgets that extend TinyMCE rich text editor fu
 with client-side obfuscation capabilities. This allows HTML content to be safely transmitted
 through web application firewalls that might otherwise block legitimate content.
 """
+
 # Django imports
 from django import forms
 from django.contrib.admin import widgets as admin_widgets

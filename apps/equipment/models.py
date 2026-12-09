@@ -12,6 +12,7 @@ This module provides Django models for managing laboratory equipment, including:
 The models support complex workflows including equipment booking, user authorisation,
 document management, and cost tracking for laboratory resources.
 """
+
 # Python imports
 from collections import defaultdict
 from datetime import (
@@ -495,11 +496,12 @@ class Equipment(ResourceedObject):
             my_docs = models.Q(equipment=self)
             location_docs = models.Q(location__in=self.location.all_parents.all())
         else:
-            my_docs = models.Q(category=category, equipment=self)
-            location_docs = models.Q(category=category, location__in=self.location.all_parents.all())
-        return (
-            Document.objects.filter(my_docs | location_docs).order_by().order_by("title", "-version").distinct("title")
-        )
+            my_docs = models.Q(category__document_type=category, equipment=self)
+            location_docs = models.Q(
+                category__document_type=category,
+                location__in=self.location.all_parents.all(),
+            )
+        return Document.objects.filter(my_docs | location_docs).order_by("title", "-version").distinct()
 
     def get_shift(self, time):
         """Determine which shift contains the specified time.
@@ -770,7 +772,7 @@ class UserListEntry(models.Model):
                 True
 
         """
-        return self.documents.filter(category__in=["ra", "sop"])
+        return self.documents.filter(category__document_type__in=["ra", "sop"])
 
     def check_for_hold(self):
         """Determine whether a hold should be placed on this user entry.

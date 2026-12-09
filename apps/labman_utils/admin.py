@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
 """Configure Django administration interfaces for shared utility models."""
+
 # Django imports
 from django.contrib import admin
 from django.contrib.admin import register
 from django.contrib.flatpages.admin import FlatPageAdmin
 from django.contrib.flatpages.models import FlatPage
 from django.urls import reverse
+from django.utils.html import format_html
 
 # external imports
+from import_export.admin import ImportExportModelAdmin
 from sitetree.admin import (
     TreeAdmin,
     TreeItemAdmin,
@@ -17,6 +20,8 @@ from sitetree.admin import (
 
 # app imports
 from .fields import ObfuscatedCharField
+from .models import DocumentCategory
+from .resource import DocumentCategoryResource
 from .widgets import AdminObfuscatedTinyMCE
 
 # Monkey-patch sitetree admin for django-suit v2
@@ -101,6 +106,30 @@ override_item_admin(CustomTreeItemAdmin)
 
 
 admin.site.unregister(FlatPage)
+
+
+@register(DocumentCategory)
+class DocumentCategoryAdmin(ImportExportModelAdmin):
+    """Administer the document category hierarchy in tree order."""
+
+    list_display = ["indented_name", "parent", "document_type"]
+    list_filter = ["document_type"]
+    search_fields = ["name", "parent__name"]
+    ordering = ["tree_id", "lft"]
+
+    def indented_name(self, category):
+        """Display hierarchy depth while retaining the category name."""
+        return format_html("{}{}", "\u00a0\u00a0\u00a0" * category.level, category.name)
+
+    indented_name.short_description = "Category"
+
+    def get_export_resource_class(self):
+        """Return the category import/export resource."""
+        return DocumentCategoryResource
+
+    def get_import_resource_class(self):
+        """Return the category import/export resource."""
+        return DocumentCategoryResource
 
 
 @register(FlatPage)

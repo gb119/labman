@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Resources for the account app."""
+
 # Python imports
 import re
 
@@ -341,6 +342,7 @@ class UserResource(resources.ModelResource):
             "date_joined",
             "end_date",
             "groups",
+            "is_active",
             "is_staff",
             "is_superuser" "number",
             "research_group",
@@ -389,6 +391,8 @@ class UserResource(resources.ModelResource):
             row["groups"] = "Student"
         if "groups" in row and row["groups"] is not None and "Instructor" in row["groups"]:
             row["is_staff"] = 1
+        if "is_active" not in row or row["is_active"] in widgets.BooleanWidget.NULL_VALUES:
+            row["is_active"] = True
         for bad_field in [
             "mark_count",
             "mark",

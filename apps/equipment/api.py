@@ -4,6 +4,7 @@
 This module defines serializers and viewsets for exposing Equipment, Location,
 and UserListEntry objects through the Django REST Framework API.
 """
+
 # external imports
 from rest_framework import serializers, viewsets
 

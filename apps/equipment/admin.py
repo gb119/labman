@@ -6,6 +6,7 @@ equipment, locations, user lists, documents, sign-offs, shifts, and charging rat
 It includes custom filters, inline administrators, and import/export functionality
 to support equipment booking and resource management workflows.
 """
+
 # Django imports
 from django.contrib.admin import (
     SimpleListFilter,
@@ -13,12 +14,13 @@ from django.contrib.admin import (
     register,
     site,
 )
-from django.db.models import Model
+from django.db.models import Model, Q
 
 # external imports
 import django_simple_file_handler as dsfh
 from accounts.admin import AccountrAdmin, UserListFilter
 from import_export.admin import ImportExportModelAdmin
+from labman_utils.models import DocumentCategory
 
 # app imports
 from .models import (
@@ -410,7 +412,8 @@ class DocumentAdmin(ImportExportModelAdmin):
     search_fields = [
         "title",
         "extra_text",
-        "category",
+        "category__name",
+        "category__parent__name",
     ]
     readonly_fields = [
         "created",
@@ -444,7 +447,7 @@ class DocumentAdmin(ImportExportModelAdmin):
     ]
     list_display = [
         "title",
-        "category",
+        "category_path",
         "version",
         "file_link",
         "created",
@@ -452,6 +455,7 @@ class DocumentAdmin(ImportExportModelAdmin):
     ]
     list_filter = [
         "title",
+        "category__document_type",
         "category",
         "version",
         "created",
@@ -460,12 +464,34 @@ class DocumentAdmin(ImportExportModelAdmin):
     suit_list_filter_horizontal = list_filter
 
     ordering = [
-        "category",
+        "category__tree_id",
+        "category__lft",
         "title",
         "version",
     ]
 
     inlines = [DocumentSignOffInlineAdmin]
+
+    def category_path(self, document):
+        """Display the document's complete virtual directory path."""
+        return document.category.full_path
+
+    category_path.short_description = "Category"
+    category_path.admin_order_field = "category__tree_id"
+
+    def get_search_results(self, request, queryset, search_term):
+        """Include documents below categories whose ancestor name matches the search."""
+        queryset, use_distinct = super().get_search_results(request, queryset, search_term)
+        descendants = Q()
+        for category in DocumentCategory.objects.filter(name__icontains=search_term):
+            descendants |= Q(
+                category__tree_id=category.tree_id,
+                category__lft__gte=category.lft,
+                category__lft__lte=category.rght,
+            )
+        if descendants:
+            queryset |= self.model.objects.filter(descendants)
+        return queryset, use_distinct
 
     def get_export_resource_class(self):
         """Return the import-export resource class for data export.

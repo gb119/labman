@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Resources for the account app."""
+
 # Python imports
 
 # Django imports

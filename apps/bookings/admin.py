@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Admin interface definition for the bookings app."""
+
 # Django imports
 from django.contrib.admin import register
 

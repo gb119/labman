@@ -5,6 +5,7 @@ This module provides specialised form fields that handle obfuscated data transmi
 to prevent triggering web application firewalls whilst maintaining data integrity and
 security.
 """
+
 # Python imports
 import base64
 import codecs

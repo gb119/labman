@@ -5,6 +5,7 @@ This module provides Django class-based views for managing equipment, locations,
 document sign-offs, and user lists. It includes calendar displays for equipment
 booking and comprehensive equipment detail views with tabbed interfaces.
 """
+
 # Python imports
 import json
 from datetime import datetime as dt, timedelta as td
@@ -20,10 +21,10 @@ from django.http import (
     HttpResponseForbidden,
     HttpResponseNotFound,
 )
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.text import slugify
-from django.views.generic import UpdateView
+from django.views.generic import TemplateView, UpdateView
 
 # external imports
 import pytz
@@ -32,7 +33,7 @@ from bookings.forms import BookinngDialogForm
 from costings.models import CostCentre
 from extra_views import FormSetView
 from htmx_views.views import HTMXFormMixin, HTMXProcessMixin
-from labman_utils.models import Document
+from labman_utils.models import Document, DocumentCategory
 from labman_utils.views import (
     IsAcademicOrStaffViewMixin,
     IsAuthenticaedViewMixin,
@@ -52,6 +53,83 @@ from .tables import CalTable
 DEFAULT_TZ = pytz.timezone(settings.TIME_ZONE)
 
 # Create your views here.
+
+
+class DocumentBrowserView(IsAuthenticaedViewMixin, TemplateView):
+    """Browse immediate or recursive documents within a scoped category tree."""
+
+    template_name = "equipment/parts/document_browser.html"
+
+    def get_scope(self):
+        """Return the object and queryset that constrain this browser."""
+        if equipment_pk := self.kwargs.get("equipment"):
+            equipment = get_object_or_404(Equipment, pk=equipment_pk)
+            return equipment, None, equipment.all_files
+        if location_pk := self.kwargs.get("location"):
+            location = get_object_or_404(Location, pk=location_pk)
+            return None, location, location.all_files
+        return None, None, Document.objects.all()
+
+    def test_func(self):
+        """Require authentication and restrict the global browser to superusers."""
+        authenticated = super().test_func()
+        scoped = "equipment" in self.kwargs or "location" in self.kwargs
+        return authenticated and (scoped or self.request.user.is_superuser)
+
+    def get_context_data(self, **kwargs):
+        """Build directory, breadcrumb, document, and action context."""
+        context = super().get_context_data(**kwargs)
+        equipment, location, queryset = self.get_scope()
+        category_pk = self.request.GET.get("category")
+        current_category = get_object_or_404(DocumentCategory, pk=category_pk) if category_pk else None
+        recursive = self.request.GET.get("recursive") == "1"
+
+        if current_category is None:
+            subcategories = DocumentCategory.objects.filter(parent=None)
+            documents = Document.objects.none()
+            breadcrumbs = DocumentCategory.objects.none()
+        else:
+            subcategories = current_category.direct_children.all()
+            documents = queryset.in_category(current_category, recursive=recursive)
+            breadcrumbs = current_category.get_ancestors(include_self=True)
+
+        documents = list(documents.select_related("category").prefetch_related("equipment", "location"))
+        if recursive and current_category is not None:
+            category_paths = {}
+            path_parts = []
+            categories = DocumentCategory.objects.filter(tree_id=current_category.tree_id).values(
+                "id", "level", "name"
+            )
+            for category in categories:
+                path_parts[category["level"] :] = [category["name"]]
+                category_paths[category["id"]] = " / ".join(path_parts)
+            for document in documents:
+                document.browser_category_path = category_paths[document.category_id]
+
+        if equipment is not None:
+            browser_url = reverse("equipment:equipment_document_browser", args=(equipment.pk,))
+            can_edit = equipment.can_edit(self.request.user)
+        elif location is not None:
+            browser_url = reverse("equipment:location_document_browser", args=(location.pk,))
+            can_edit = self.request.user.is_superuser
+        else:
+            browser_url = reverse("equipment:document_browser")
+            can_edit = self.request.user.is_superuser
+
+        context.update(
+            {
+                "breadcrumbs": breadcrumbs,
+                "browser_url": browser_url,
+                "can_edit": can_edit,
+                "current_category": current_category,
+                "documents": documents,
+                "equipment": equipment,
+                "location": location,
+                "recursive": recursive,
+                "subcategories": subcategories,
+            }
+        )
+        return context
 
 
 class SignOffFormSetView(IsAuthenticaedViewMixin, FormSetView):
@@ -101,7 +179,7 @@ class SignOffFormSetView(IsAuthenticaedViewMixin, FormSetView):
         """
         equipment_id = int(self.kwargs["equipment"])
         equipment = Equipment.objects.get(pk=equipment_id)
-        docs = equipment.all_files.filter(category__in=["ra", "sop"])
+        docs = equipment.all_files.filter(category__document_type__in=["ra", "sop"])
         dataset = []
         for doc in docs:
             row = {"document": doc, "user": self.request.user, "version": doc.version}
@@ -457,7 +535,7 @@ class ModelListView(HTMXProcessMixin, IsAuthenticaedViewMixin, views.generic.Lis
             case "documents-tab":
                 qs = {}
                 for category in dict(Document.CATEGORIES):
-                    qs[category] = Document.objects.filter(category=category)
+                    qs[category] = Document.objects.filter(category__document_type=category)
             case _:
                 qs = {}
                 for grp in ["Academic", "Staff", "PDRA", "PostGrad", "Visitor", "Project"]:

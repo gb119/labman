@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 """Import export Resources for Equipment App."""
+
 # external imports
 from accounts.models import Account, Role
 from accounts.resource import AccountWidget
 from bookings.models import BookingPolicy
 from costings.models import CostRate
 from import_export import fields, resources, widgets
+from labman_utils.models import DocumentCategory
+from labman_utils.resource import DocumentCategoryPathWidget
 
 # app imports
 from .models import (
@@ -79,11 +82,17 @@ class DocumentResource(resources.ModelResource):
 
     """
 
+    category = fields.Field(
+        column_name="category",
+        attribute="category",
+        widget=DocumentCategoryPathWidget(DocumentCategory),
+    )
+
     class Meta:
         """Configure the Meta class."""
 
         model = Document
-        import_id_fields = ["title"]
+        import_id_fields = ["category", "title"]
 
 
 class DocumentSignOffResource(resources.ModelResource):

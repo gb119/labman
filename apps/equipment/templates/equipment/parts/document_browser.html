@@ -1,0 +1,133 @@
+<div id="document-browser">
+    <nav aria-label="Document category breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item">
+                <a hx-get="{{ browser_url }}" hx-target="#document-browser" hx-swap="outerHTML">Documents</a>
+            </li>
+            {% for category in breadcrumbs %}
+                <li class="breadcrumb-item{% if forloop.last %} active{% endif %}"
+                    {% if forloop.last %}aria-current="page"{% endif %}>
+                    {% if forloop.last %}
+                        {{ category.name }}
+                    {% else %}
+                        <a hx-get="{{ browser_url }}?category={{ category.pk }}"
+                           hx-target="#document-browser"
+                           hx-swap="outerHTML">{{ category.name }}</a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    </nav>
+
+    {% if subcategories %}
+        <div class="list-group mb-3">
+            {% for category in subcategories %}
+                <a class="list-group-item list-group-item-action"
+                   hx-get="{{ browser_url }}?category={{ category.pk }}"
+                   hx-target="#document-browser"
+                   hx-swap="outerHTML">
+                    <i class="bi bi-folder"></i> {{ category.name }}
+                </a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if current_category %}
+        <div class="form-check form-switch mb-3">
+            <input class="form-check-input"
+                   type="checkbox"
+                   role="switch"
+                   id="recursive-documents"
+                   {% if recursive %}checked{% endif %}
+                   hx-get="{{ browser_url }}?category={{ current_category.pk }}{% if not recursive %}&amp;recursive=1{% endif %}"
+                   hx-target="#document-browser"
+                   hx-swap="outerHTML">
+            <label class="form-check-label" for="recursive-documents">Include documents in subcategories</label>
+        </div>
+    {% endif %}
+
+    {% if documents %}
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead class="table-secondary">
+                    <tr>
+                        <th>Filename</th>
+                        <th>Description</th>
+                        <th>Review date</th>
+                        <th>Location</th>
+                        <th>Equipment</th>
+                        {% if can_edit %}<th><span class="visually-hidden">Actions</span></th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for document in documents %}
+                        <tr>
+                            <td>
+                                <a href="{{ document.file_url }}" target="_blank">{{ document.title }}</a>
+                                {% if recursive %}<br><small class="text-muted">{{ document.browser_category_path }}</small>{% endif %}
+                            </td>
+                            <td>{{ document.extra_text|safe }}</td>
+                            <td class="{% if document.needs_review %}bg-danger text-white{% elif document.review_soon %}bg-warning{% endif %}">
+                                {{ document.review_date|default_if_none:"" }}
+                            </td>
+                            <td>
+                                {% for item in document.location.all %}
+                                    {% if not forloop.first %}<br>{% endif %}<a href="{{ item.url }}">{{ item.name }}</a>
+                                {% endfor %}
+                            </td>
+                            <td>
+                                {% for item in document.equipment.all %}
+                                    {% if not forloop.first %}<br>{% endif %}<a href="{{ item.url }}">{{ item.name }}</a>
+                                {% endfor %}
+                            </td>
+                            {% if can_edit %}
+                                <td class="text-nowrap">
+                                    {% if equipment %}
+                                        <a hx-get="{% url 'labman_utils:edit_equipment_document' equipment.pk document.pk %}"
+                                           hx-target="#dialog"><i class="bi bi-pencil"></i></a>
+                                    {% elif location %}
+                                        <a hx-get="{% url 'labman_utils:edit_location_document' location.pk document.pk %}"
+                                           hx-target="#dialog"><i class="bi bi-pencil"></i></a>
+                                    {% else %}
+                                        <a hx-get="{% url 'labman_utils:edit_document' document.pk %}"
+                                           hx-target="#dialog"><i class="bi bi-pencil"></i></a>
+                                        <a hx-get="{% url 'labman_utils:link_document' document.pk %}"
+                                           hx-target="#dialog"><i class="bi bi-link"></i></a>
+                                    {% endif %}
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% elif current_category %}
+        <p>No documents are in this category{% if recursive %} or its subcategories{% endif %}.</p>
+    {% endif %}
+
+    {% if can_edit and current_category %}
+        <nav class="navbar navbar-dark bg-dark">
+            <div class="container-fluid justify-content-start gap-3">
+                {% if equipment %}
+                    <a class="navbar-text text-white"
+                       hx-get="{% url 'labman_utils:new_equipment_document' equipment.pk %}?category={{ current_category.pk }}"
+                       hx-target="#dialog"><i class="bi bi-file-earmark-arrow-up"></i> Upload new file...</a>
+                    <a class="navbar-text text-white"
+                       hx-get="{% url 'labman_utils:link_document_equipment' equipment.pk %}"
+                       hx-target="#dialog"><i class="bi bi-link"></i> Link files...</a>
+                {% elif location %}
+                    <a class="navbar-text text-white"
+                       hx-get="{% url 'labman_utils:new_location_document' location.pk %}?category={{ current_category.pk }}"
+                       hx-target="#dialog"><i class="bi bi-file-earmark-arrow-up"></i> Upload new file...</a>
+                    <a class="navbar-text text-white"
+                       hx-get="{% url 'labman_utils:link_document_location' location.pk %}"
+                       hx-target="#dialog"><i class="bi bi-link"></i> Link files...</a>
+                {% else %}
+                    <a class="navbar-text text-white"
+                       hx-get="{% url 'labman_utils:new_document' %}?category={{ current_category.pk }}"
+                       hx-target="#dialog"><i class="bi bi-file-earmark-arrow-up"></i> Upload new file...</a>
+                {% endif %}
+            </div>
+        </nav>
+    {% endif %}
+</div>

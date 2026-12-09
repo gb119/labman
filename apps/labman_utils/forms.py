@@ -7,6 +7,7 @@ web application firewall restrictions whilst maintaining data security. The form
 with equipment, location, and account models to enable proper content association and
 management.
 """
+
 # Python imports
 
 # Django imports
@@ -16,6 +17,7 @@ from django.contrib.flatpages.models import FlatPage
 from django.utils.text import slugify
 
 # external imports
+from mptt.forms import TreeNodeChoiceField
 from photologue.models import Photo
 from sortedm2m.forms import (
     SortedCheckboxSelectMultiple,
@@ -30,6 +32,7 @@ Equipment = apps.get_model(app_label="equipment", model_name="equipment")
 Location = apps.get_model(app_label="equipment", model_name="location")
 Account = apps.get_model(app_label="accounts", model_name="account")
 Document = apps.get_model(app_label="labman_utils", model_name="document")
+DocumentCategory = apps.get_model(app_label="labman_utils", model_name="documentcategory")
 
 
 class SortedCheckboxMultipleChoiceField(SortedMultipleChoiceField):
@@ -135,6 +138,7 @@ class DocumentDialogForm(forms.ModelForm):
 
     equipment = forms.ModelChoiceField(queryset=Equipment.objects.all(), required=False, widget=forms.HiddenInput())
     location = forms.ModelChoiceField(queryset=Location.objects.all(), required=False, widget=forms.HiddenInput())
+    category = TreeNodeChoiceField(queryset=DocumentCategory.objects.order_by("tree_id", "lft"))
 
     class Meta:
         """Configure the Meta class."""

@@ -4,6 +4,7 @@
 This module defines models for managing financial aspects of laboratory equipment
 and resources, including cost centres, charging rates, and chargeable items.
 """
+
 # Python imports
 # Django imports
 from django.db import models

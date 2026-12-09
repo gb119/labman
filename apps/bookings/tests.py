@@ -5,6 +5,7 @@ This module tests the BookingPolicy and BookingEntry models including
 policy creation, string representations, and exception class hierarchy,
 as well as the bookings views.
 """
+
 # Python imports
 from datetime import time, timedelta
 from types import SimpleNamespace

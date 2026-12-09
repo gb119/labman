@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Define URL routes and path converters for shared Labman utilities."""
+
 # Python imports
 from os.path import basename, dirname
 

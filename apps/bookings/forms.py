@@ -5,6 +5,7 @@ This module provides Django form classes for managing equipment bookings,
 including booking entry forms, filtering forms, and custom widgets for
 date-time range selection.
 """
+
 # Django imports
 from django import forms
 from django.contrib.auth.models import Group

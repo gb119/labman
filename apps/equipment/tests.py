@@ -5,6 +5,7 @@ This module tests the Location, Shift, and Equipment models including
 hierarchical location structure, shift duration calculations, and equipment
 properties such as bookability and URL generation, as well as the equipment views.
 """
+
 # Python imports
 from datetime import time, timedelta
 

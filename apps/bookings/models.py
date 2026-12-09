@@ -6,6 +6,7 @@ It includes models for booking policies that define rules for who can book equip
 as well as booking entries that represent actual equipment reservations. The module also defines
 several exception classes for handling various booking-related error conditions.
 """
+
 # Python imports
 from datetime import datetime as dt, time, timedelta as td
 

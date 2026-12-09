@@ -6,6 +6,7 @@ It includes authentication mixins, multi-form handling, HTMX-based dialog views 
 and flat pages, as well as custom redirect views based on user permissions. These components support common
 patterns such as form validation, object linking, and permission-based view routing.
 """
+
 # Python imports
 from importlib import import_module
 
@@ -1393,7 +1394,10 @@ class DocumentDialog(ResourceEditorViewMixin, HTMXFormMixin, UpdateView):
             location = Location.objects.get(pk=self.kwargs.get("location", None))
         else:
             location = None
-        return {"equipment": equipment, "location": location}
+        initial = {"equipment": equipment, "location": location}
+        if category := self.request.GET.get("category"):
+            initial["category"] = category
+        return initial
 
     def htmx_form_valid_document(self, form):
         """Handle the HTMX submitted document form if it's all ok.

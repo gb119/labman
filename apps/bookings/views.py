@@ -6,6 +6,7 @@ including calendar displays, booking creation/editing dialogs, and comprehensive
 reporting functionality. It handles both single equipment and multi-equipment
 booking views with HTMX support.
 """
+
 # Python imports
 import json
 import operator

@@ -5,6 +5,7 @@ This module defines fixtures that create test instances of the main models used
 across the labman application. All fixtures that require database access are
 marked with the ``django_db`` marker through the ``db`` fixture dependency.
 """
+
 # Python imports
 from datetime import time
 

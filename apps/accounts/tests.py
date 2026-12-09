@@ -6,12 +6,55 @@ This module tests the Account, ResearchGroup, and Role models including
 string representations, computed properties, and manager behaviour, as well
 as the accounts views.
 """
+
 # Django imports
 from django.contrib.auth.models import Group
 from django.urls import reverse
 
 # external imports
 import pytest
+from tablib import Dataset
+
+
+class TestUserResource:
+    """Tests for importing Account objects."""
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("is_active", [False, "False", 0, "0"])
+    def test_import_preserves_explicit_false_is_active(self, is_active):
+        """An explicitly false is_active value imports an inactive account."""
+        # external imports
+        from accounts.models import Account
+        from accounts.resource import UserResource
+
+        dataset = Dataset(
+            ["inactive", "Inactive", "Account", is_active],
+            headers=["username", "first_name", "last_name", "is_active"],
+        )
+
+        UserResource().import_data(dataset, raise_errors=True)
+
+        assert Account.objects.get(username="inactive").is_active is False
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("include_blank_column", [False, True])
+    def test_import_defaults_is_active_to_true(self, include_blank_column):
+        """A missing or blank is_active value imports an active account."""
+        # external imports
+        from accounts.models import Account
+        from accounts.resource import UserResource
+
+        Account.objects.create(username="active", is_active=False)
+        headers = ["username", "first_name", "last_name"]
+        row = ["active", "Active", "Account"]
+        if include_blank_column:
+            headers.append("is_active")
+            row.append("")
+        dataset = Dataset(row, headers=headers)
+
+        UserResource().import_data(dataset, raise_errors=True)
+
+        assert Account.objects.get(username="active").is_active is True
 
 
 class TestResearchGroup:

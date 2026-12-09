@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """URL mapping for the bookings app."""
+
 # Python imports
 from os.path import basename, dirname
 

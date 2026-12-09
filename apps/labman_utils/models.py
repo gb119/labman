@@ -6,20 +6,27 @@ used throughout the labman Django application. It includes NamedObject and
 ResourcedObject base classes for common model functionality, as well as
 helper functions for working with dates and times.
 """
+
 # Python imports
 from datetime import date, datetime as dt, time, timedelta as td
+from pathlib import PurePath
+from uuid import uuid4
 
 # Django imports
 from django.apps import apps
 from django.conf import settings
 from django.contrib.admin import widgets as admin_widgets
 from django.contrib.flatpages.models import FlatPage
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.db.models.functions import Lower
 from django.utils.html import format_html
+from django.utils.text import slugify
 
 # external imports
 import pytz
 from django_simple_file_handler import models as dsfh
+from mptt.models import MPTTModel, TreeForeignKey
 from photologue.models import Photo
 from sitetree.models import TreeBase, TreeItemBase
 from sortedm2m.fields import SortedManyToManyField
@@ -30,6 +37,15 @@ from .fields import ObfuscatedCharField
 from .widgets import AdminObfuscatedTinyMCE, ObfuscatedTinyMCE
 
 DEFAULT_TZ = pytz.timezone(settings.TIME_ZONE)
+
+DOCUMENT_TYPES = [
+    ("ra", "Risk Assessment"),
+    ("sop", "Standard Operator Procedure"),
+    ("coshh", "COSHH Forms"),
+    ("msds", "Materials Safety Datasheets"),
+    ("manual", "Manual/Instructions"),
+    ("other", "Other"),
+]
 
 
 def getattribute(obj, attr):
@@ -312,7 +328,179 @@ class NamedObject(models.Model):
         return f"{self.__class__.__name__}:{self.name}"
 
 
-class Document(dsfh.BaseMixin, dsfh.TitledMixin, dsfh.PublicMixin, dsfh.RenameMixin, models.Model):
+class DocumentCategory(MPTTModel):
+    """Represent a virtual directory used to categorise documents.
+
+    Categories form an MPTT-managed tree. Every child retains its parent's stable
+    document type so that application behaviour does not depend on mutable display
+    names or tree positions.
+
+    Attributes:
+        name (CharField):
+            User-facing directory name.
+        parent (DocumentCategory or None):
+            Immediate parent category, or ``None`` for a root category.
+        document_type (CharField):
+            Stable document classification inherited by descendants.
+
+    Examples:
+        Create an MSDS subcategory::
+
+            >>> root = DocumentCategory.objects.get(document_type="msds", parent=None)
+            >>> solvents = DocumentCategory(name="Solvents", parent=root, document_type="msds")
+            >>> solvents.save()
+
+    """
+
+    name = models.CharField(max_length=100)
+    parent = TreeForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="direct_children",
+        null=True,
+        blank=True,
+    )
+    document_type = models.CharField(max_length=20, choices=DOCUMENT_TYPES)
+
+    class Meta:
+        """Configure tree ordering and sibling-name constraints."""
+
+        ordering = ["tree_id", "lft"]
+        verbose_name = "document category"
+        verbose_name_plural = "document categories"
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"),
+                "parent",
+                condition=models.Q(parent__isnull=False),
+                name="unique_document_category_sibling_name_ci",
+            ),
+            models.UniqueConstraint(
+                Lower("name"),
+                condition=models.Q(parent__isnull=True),
+                name="unique_document_category_root_name_ci",
+            ),
+        ]
+
+    class MPTTMeta:
+        """Order category insertions by their user-facing names."""
+
+        order_insertion_by = ["name"]
+
+    @property
+    def full_path(self):
+        """Return the category path from its root.
+
+        Returns:
+            (str):
+                Category names separated by `` / ``.
+
+        Examples:
+            Display a category as a virtual path::
+
+                >>> solvents.full_path
+                'Materials Safety Datasheets / Solvents'
+
+        """
+        return " / ".join(self.get_ancestors(include_self=True).values_list("name", flat=True))
+
+    def clean(self):
+        """Validate immutable document types and type inheritance.
+
+        Raises:
+            ValidationError:
+                If an existing category changes document type or a child does not
+                share its parent's type.
+
+        Examples:
+            Validate a category before saving::
+
+                >>> category.full_clean()
+
+        """
+        super().clean()
+
+        if self.pk:
+            original_type = type(self).objects.filter(pk=self.pk).values_list("document_type", flat=True).first()
+            if original_type is not None and original_type != self.document_type:
+                raise ValidationError({"document_type": "A category's document type cannot be changed."})
+
+        if self.parent_id is not None and self.parent.document_type != self.document_type:
+            raise ValidationError({"parent": "A category must have the same document type as its parent."})
+
+    def save(self, *args, **kwargs):
+        """Validate the category before saving it.
+
+        Args:
+            *args:
+                Positional arguments passed to Django's model save method.
+
+        Keyword Parameters:
+            **kwargs:
+                Keyword arguments passed to Django's model save method.
+
+        Returns:
+            (None):
+                The category is persisted after successful validation.
+
+        Raises:
+            ValidationError:
+                If category integrity validation fails.
+
+        Examples:
+            Save a validated category::
+
+                >>> category.save()
+
+        """
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        """Return the category name.
+
+        Returns:
+            (str):
+                User-facing category name.
+
+        """
+        return self.name
+
+
+class DocumentQuerySet(models.QuerySet):
+    """Provide queries for documents stored in category trees."""
+
+    def in_category(self, category, recursive=False):
+        """Filter documents by an immediate or recursive category.
+
+        Args:
+            category (DocumentCategory):
+                Category used as the root of the filter.
+
+        Keyword Parameters:
+            recursive (bool):
+                Include documents in descendant categories when ``True``.
+
+        Returns:
+            (DocumentQuerySet):
+                Documents within the requested category scope.
+
+        Examples:
+            Include all documents below an MSDS category::
+
+                >>> Document.objects.in_category(msds_category, recursive=True)
+
+        """
+        if recursive:
+            return self.filter(
+                category__tree_id=category.tree_id,
+                category__lft__gte=category.lft,
+                category__lft__lte=category.rght,
+            )
+        return self.filter(category=category)
+
+
+class Document(dsfh.BaseMixin, dsfh.TitledMixin, dsfh.RenameMixin, models.Model):
     """Document model for storing categorised files with version control and review tracking.
 
             Extends django-simple-file-handler functionality to add document categorisation,
@@ -322,8 +510,8 @@ class Document(dsfh.BaseMixin, dsfh.TitledMixin, dsfh.PublicMixin, dsfh.RenameMi
     Attributes:
         version (FloatField):
             Manual version number used to determine if users need to re-acknowledge documents.
-        category (CharField):
-            Document category from predefined choices (ra, sop, coshh, manual, other).
+        category (ForeignKey):
+            Virtual directory containing the document.
         review_date (DateField):
             Date when the document should be reviewed.
         CATEGORIES (list):
@@ -344,19 +532,15 @@ class Document(dsfh.BaseMixin, dsfh.TitledMixin, dsfh.PublicMixin, dsfh.RenameMi
 
     """
 
-    CATEGORIES = [
-        ("ra", "Risk Assessment"),
-        ("sop", "Standard Operator Procedure"),
-        ("coshh", "COSHH Forms"),
-        ("msds", "Materials Safety Datasheets"),
-        ("manual", "Manual/Instructions"),
-        ("other", "Other"),
-    ]
+    CATEGORIES = DOCUMENT_TYPES
     CATAGORIES_DICT = dict(CATEGORIES)
 
+    title = models.CharField(max_length=245)
     version = models.FloatField(default=0)  # Manual version number used to determine if users need to re-ack docs
-    category = models.CharField(max_length=20, choices=CATEGORIES, default="other")
+    category = models.ForeignKey(DocumentCategory, on_delete=models.PROTECT, related_name="documents")
     review_date = models.DateField(blank=True, null=True, help_text="Date document should be reviewed on.")
+
+    objects = DocumentQuerySet.as_manager()
 
     subdirectory_path = getattr(settings, "FILE_HANDLER_DIRECTORY", "") + "documents/equipment/"
 
@@ -365,6 +549,9 @@ class Document(dsfh.BaseMixin, dsfh.TitledMixin, dsfh.PublicMixin, dsfh.RenameMi
 
         verbose_name = "document (categorized)"
         verbose_name_plural = "documents (categorized)"
+        constraints = [
+            models.UniqueConstraint(fields=["category", "title"], name="unique_document_title_in_category"),
+        ]
 
     @property
     def category_name(self):
@@ -381,7 +568,7 @@ class Document(dsfh.BaseMixin, dsfh.TitledMixin, dsfh.PublicMixin, dsfh.RenameMi
                 True
 
         """
-        return self.CATAGORIES_DICT[self.category]
+        return self.category.full_path
 
     @property
     def all_locations(self):
@@ -463,7 +650,44 @@ class Document(dsfh.BaseMixin, dsfh.TitledMixin, dsfh.PublicMixin, dsfh.RenameMi
             (str): String combining title and category name.
 
         """
-        return f"{self.title} ({self.CATAGORIES_DICT[self.category]})"
+        return f"{self.title} ({self.category.full_path})"
+
+    def _available_generated_name(self, saved_object=None):
+        """Return an available physical filename stem for this document.
+
+        Keyword Parameters:
+            saved_object (Document or None):
+                Previously persisted document when this is an update.
+
+        Returns:
+            (str):
+                Slugified title, with a short UUID suffix when required.
+
+        Examples:
+            Generate the preferred storage stem::
+
+                >>> document._available_generated_name()
+                'acetone'
+
+        """
+        extension = PurePath(self.saved_file.name).suffix
+        file_field = self._meta.get_field("saved_file")
+        maximum_stem_length = file_field.max_length - len(self.subdirectory_path) - len(extension)
+        preferred_stem = (slugify(self.title) or "document")[:maximum_stem_length]
+        storage = file_field.storage
+        preferred_path = f"{self.subdirectory_path}{preferred_stem}{extension}"
+
+        if saved_object is not None and saved_object.saved_file.name == preferred_path:
+            return preferred_stem
+        if not storage.exists(preferred_path):
+            return preferred_stem
+
+        while True:
+            uuid_suffix = f"-{uuid4().hex[:8]}"
+            candidate = f"{preferred_stem[: maximum_stem_length - len(uuid_suffix)]}{uuid_suffix}"
+            candidate_path = f"{self.subdirectory_path}{candidate}{extension}"
+            if not storage.exists(candidate_path):
+                return candidate
 
     def save(self, *args, force_insert=False, force_update=False, using=None, update_fields=None):
         """Save the document and handle version changes for risk assessments and SOPs.
@@ -499,8 +723,15 @@ class Document(dsfh.BaseMixin, dsfh.TitledMixin, dsfh.PublicMixin, dsfh.RenameMi
                 True
 
         """
-        if self.pk and self.category in ["ra", "sop"]:
-            old = Document.objects.get(pk=self.pk)
+        self.validate_constraints()
+        old = Document.objects.filter(pk=self.pk).first() if self.pk else None
+
+        if self.saved_file and (old is None or old.title != self.title):
+            self.generated_name = self._available_generated_name(old)
+            if update_fields is not None:
+                update_fields = set(update_fields) | {"generated_name", "saved_file"}
+
+        if old is not None and self.category.document_type in ["ra", "sop"]:
             if old.version != self.version:
                 with transaction.atomic():
                     # Collect all equipment IDs that need userlist updates
@@ -674,8 +905,8 @@ class ResourceedObject(NamedObject):
         if category == "all_file":
             my_docs = models.Q(**{self.__class__.__name__.lower(): self})
         else:
-            my_docs = models.Q(**{self.__class__.__name__.lower(): self, "category": category})
-        return Document.objects.filter(my_docs).order_by().order_by("title", "-version").distinct("title")
+            my_docs = models.Q(**{self.__class__.__name__.lower(): self, "category__document_type": category})
+        return Document.objects.filter(my_docs).order_by("title", "-version").distinct()
 
 
 class GroupedTree(TreeBase):

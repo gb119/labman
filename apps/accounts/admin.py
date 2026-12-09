@@ -7,6 +7,7 @@ roles, and authentication groups through the Django admin panel. It includes
 custom filters, inline administrators, and import/export functionality for data
 management.
 """
+
 # Django imports
 from django.contrib.admin import (
     SimpleListFilter,

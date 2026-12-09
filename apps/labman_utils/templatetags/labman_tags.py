@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Provide shared Django template filters and tags for Labman templates."""
+
 # Django imports
 from django import template
 

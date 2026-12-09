@@ -5,6 +5,7 @@ This module tests utility functions and model functionality from the labman_util
 application, including time conversion helpers, the ObfuscatedCharField decoding
 logic, and the NamedObject base model.
 """
+
 # Python imports
 import base64
 import codecs

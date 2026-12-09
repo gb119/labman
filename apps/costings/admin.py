@@ -5,6 +5,7 @@ This module provides admin interfaces for managing cost centres and cost rates
 used in laboratory financial tracking and equipment charging. It includes
 import/export functionality for data management and reporting.
 """
+
 # Django imports
 from django.contrib.admin import register
 

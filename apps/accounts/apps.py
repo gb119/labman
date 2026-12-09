@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Config settings for the accounts app."""
+
 from __future__ import unicode_literals
 
 # Python imports

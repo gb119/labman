@@ -1,5 +1,6 @@
 # Python imports
 """URL patterns for the equipment app."""
+
 # Python imports
 from os.path import basename, dirname
 
@@ -13,6 +14,17 @@ app_name = basename(dirname(__file__))
 
 
 urlpatterns = [
+    path("documents/", views.DocumentBrowserView.as_view(), name="document_browser"),
+    path(
+        "documents/equipment/<int:equipment>/",
+        views.DocumentBrowserView.as_view(),
+        name="equipment_document_browser",
+    ),
+    path(
+        "documents/location/<int:location>/",
+        views.DocumentBrowserView.as_view(),
+        name="location_document_browser",
+    ),
     path("sign-off/<int:equipment>/", views.SignOffFormSetView.as_view(), name="sign-off"),
     path("equipment_detail/<int:pk>/", views.EquipmentDetailView.as_view(), name="equipment_detail"),
     path("location_detail/<int:pk>/", views.LocationDetailView.as_view(), name="location_detail"),

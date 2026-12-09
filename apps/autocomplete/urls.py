@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Account url mapping."""
+
 # Python imports
 from os.path import basename, dirname
 

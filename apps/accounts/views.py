@@ -6,6 +6,7 @@ This module provides Django class-based views for user account management,
 including user profile pages, project listings, and account lists grouped
 by user roles. Supports both personal account views and general user browsing.
 """
+
 # Django imports
 from django import views
 from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
