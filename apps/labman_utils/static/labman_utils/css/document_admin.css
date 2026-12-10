@@ -1,0 +1,35 @@
+/* Keep document changelist actions and filters on separate rows. */
+body.change-list #content-main > .object-tools {
+  display: flex;
+  float: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin: 0 0 0.75rem;
+  overflow: visible;
+}
+
+#changelist #toolbar > #changelist-search {
+  min-width: 0;
+}
+
+#changelist #toolbar > #changelist-search > div {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+#changelist #toolbar #changelist-search input[type="text"] {
+  flex: 2 1 18rem;
+  width: auto;
+}
+
+#changelist #toolbar #changelist-search select {
+  flex: 1 1 10rem;
+  max-width: none !important;
+}
+
+#changelist #toolbar #changelist-search input[type="submit"] {
+  flex: 0 0 auto;
+  margin-right: 0;
+}

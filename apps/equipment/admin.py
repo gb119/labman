@@ -7,19 +7,36 @@ It includes custom filters, inline administrators, and import/export functionali
 to support equipment booking and resource management workflows.
 """
 
+# Python imports
+from shutil import copyfileobj
+from tempfile import SpooledTemporaryFile
+from zipfile import ZIP_DEFLATED, ZipFile
+
 # Django imports
+from django.contrib import messages
 from django.contrib.admin import (
     SimpleListFilter,
     TabularInline,
+    action,
     register,
     site,
 )
+from django.core.exceptions import PermissionDenied
 from django.db.models import Model, Q
+from django.http import FileResponse, HttpResponseRedirect
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 
 # external imports
 import django_simple_file_handler as dsfh
 from accounts.admin import AccountrAdmin, UserListFilter
 from import_export.admin import ImportExportModelAdmin
+from labman_utils.document_archives import document_archive_path
+from labman_utils.document_bulk_upload import (
+    DocumentBulkUploader,
+    DocumentBulkUploadError,
+    DocumentBulkUploadForm,
+)
 from labman_utils.models import DocumentCategory
 
 # app imports
@@ -378,8 +395,8 @@ class DocumentAdmin(ImportExportModelAdmin):
             versioning, categorisation, file attachments, and sign-off tracking.
 
     Attributes:
-        actions (None):
-            Admin actions disabled for documents.
+        actions (list):
+            Actions available for downloading selected document files.
         search_fields (list):
             Fields that can be searched in the admin search box.
         readonly_fields (list):
@@ -408,7 +425,7 @@ class DocumentAdmin(ImportExportModelAdmin):
 
     """
 
-    actions = None
+    actions = ["download_documents_zip"]
     search_fields = [
         "title",
         "extra_text",
@@ -471,6 +488,94 @@ class DocumentAdmin(ImportExportModelAdmin):
     ]
 
     inlines = [DocumentSignOffInlineAdmin]
+    import_export_change_list_template = "admin/labman_utils/document/change_list.html"
+
+    def get_urls(self):
+        """Add the paired spreadsheet and ZIP upload interface."""
+        custom_urls = [
+            path(
+                "bulk-upload/",
+                self.admin_site.admin_view(self.bulk_upload_view),
+                name="labman_utils_document_bulk_upload",
+            )
+        ]
+        return custom_urls + super().get_urls()
+
+    def changelist_view(self, request, extra_context=None):
+        """Add the bulk-upload permission and toolbar context."""
+        extra_context = extra_context or {}
+        extra_context["has_bulk_upload_permission"] = self.has_add_permission(request) and self.has_change_permission(
+            request
+        )
+        return super().changelist_view(request, extra_context)
+
+    @action(description="Download selected documents as ZIP")
+    def download_documents_zip(self, request, queryset):
+        """Download selected files using their virtual category hierarchy."""
+        archive_file = SpooledTemporaryFile(max_size=10 * 1024 * 1024)
+        missing_documents = []
+        with ZipFile(archive_file, "w", ZIP_DEFLATED) as archive:
+            for document in queryset.select_related("category").order_by(
+                "category__tree_id", "category__lft", "title"
+            ):
+                if not document.saved_file:
+                    missing_documents.append(document.title)
+                    continue
+                try:
+                    source = document.saved_file.open("rb")
+                except (FileNotFoundError, OSError):
+                    missing_documents.append(document.title)
+                    continue
+                with source, archive.open(document_archive_path(document), "w") as destination:
+                    copyfileobj(source, destination)
+
+        if missing_documents:
+            self.message_user(
+                request,
+                "The following documents had no readable stored file and were omitted: "
+                + ", ".join(missing_documents),
+                level=messages.WARNING,
+            )
+
+        archive_file.seek(0)
+        return FileResponse(
+            archive_file,
+            as_attachment=True,
+            filename="documents.zip",
+            content_type="application/zip",
+        )
+
+    def bulk_upload_view(self, request):
+        """Create or replace documents from an export spreadsheet and ZIP archive."""
+        if not self.has_add_permission(request) or not self.has_change_permission(request):
+            raise PermissionDenied
+
+        form = DocumentBulkUploadForm(request.POST or None, request.FILES or None)
+        if request.method == "POST" and form.is_valid():
+            uploader = DocumentBulkUploader(
+                form.cleaned_data["spreadsheet"],
+                form.cleaned_data["documents"],
+                self.get_import_resource_class()(),
+            )
+            try:
+                created_count, replaced_count = uploader.save()
+            except DocumentBulkUploadError as error:
+                form.add_error(None, str(error))
+            else:
+                self.message_user(
+                    request,
+                    f"Bulk upload complete: {created_count} document(s) created and "
+                    f"{replaced_count} document(s) replaced.",
+                )
+                return HttpResponseRedirect(reverse("admin:labman_utils_document_changelist"))
+
+        context = {
+            **self.admin_site.each_context(request),
+            "form": form,
+            "opts": self.model._meta,
+            "title": "Bulk upload documents",
+        }
+        return TemplateResponse(request, "admin/labman_utils/document/bulk_upload.html", context)
 
     def category_path(self, document):
         """Display the document's complete virtual directory path."""

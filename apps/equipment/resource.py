@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """Import export Resources for Equipment App."""
 
+# Python imports
+from pathlib import PurePosixPath
+
 # external imports
 from accounts.models import Account, Role
 from accounts.resource import AccountWidget
@@ -87,6 +90,12 @@ class DocumentResource(resources.ModelResource):
         attribute="category",
         widget=DocumentCategoryPathWidget(DocumentCategory),
     )
+
+    def dehydrate_saved_file(self, document):
+        """Export only the filename used to match files recursively in a ZIP."""
+        if not document.saved_file:
+            return ""
+        return PurePosixPath(document.saved_file.name).name
 
     class Meta:
         """Configure the Meta class."""
