@@ -9,22 +9,29 @@ booking views with HTMX support.
 
 # Python imports
 import json
-import operator
 from datetime import datetime as dt, time as Time, timedelta as td
-from functools import reduce
 
 # Django imports
 from django import views
 from django.conf import settings
+from django.contrib import messages
+from django.core import signing
 from django.core.exceptions import ObjectDoesNotExist
+from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
-from django.db.models import Count, Q
+from django.db.models import Count
+from django.forms import formset_factory
 from django.http import (
     HttpResponse,
     HttpResponseNotFound,
     HttpResponseNotModified,
 )
+from django.shortcuts import redirect
+from django.urls import reverse
+from django.utils.crypto import constant_time_compare
 from django.utils.text import slugify
+from django.views.generic import TemplateView
 
 # external imports
 import numpy as np
@@ -36,7 +43,11 @@ from easy_pdf.rendering import render_to_pdf_response
 from equipment.models import Equipment
 from equipment.tables import CalTable
 from htmx_views.views import HTMXFormMixin
-from labman_utils.views import FormListView, IsAuthenticaedViewMixin
+from labman_utils.views import (
+    FormListView,
+    IsAuthenticaedViewMixin,
+    IsSuperuserViewMixin,
+)
 
 # app imports
 from . import forms, models
@@ -47,6 +58,15 @@ DEFAULT_TZ = pytz.timezone(settings.TIME_ZONE)
 UNKNOWN_EQUIPMENT = "[Unknown Equipment]"
 UNKNOWN_USER = "[Unknown User]"
 UNKNOWN_COST_CENTRE = "[Unknown Cost Centre]"
+
+BOOKING_EDITOR_PAGE_SIZE = 25
+BOOKING_ASSIGNMENT_FORMSET = formset_factory(
+    forms.BookingAssignmentForm,
+    extra=0,
+    max_num=BOOKING_EDITOR_PAGE_SIZE,
+    absolute_max=BOOKING_EDITOR_PAGE_SIZE,
+    validate_max=True,
+)
 
 
 def delta_time(time_1: Time, time_2: Time) -> int:
@@ -484,6 +504,177 @@ class BookingDialog(IsAuthenticaedViewMixin, HTMXFormMixin, views.generic.Update
         )
 
 
+class BookingEditorView(IsSuperuserViewMixin, TemplateView):
+    """Search and reassign existing bookings in pages of editable rows.
+
+    Examples:
+        >>> reverse("bookings:edit_bookings")
+        '/bookings/edit/'
+    """
+
+    template_name = "bookings/edit_bookings.html"
+
+    def _get_page(self, search, lock=False):
+        """Get the requested page, locking the bookings on save."""
+        bookings = models.BookingEntry.objects.all()
+        matches = search.filter_queryset(bookings)
+        if lock:
+            matches = bookings.filter(pk__in=matches.order_by().values("pk")).select_for_update(of=("self",))
+        matches = matches.select_related("equipment").order_by("equipment_id", "slot", "pk")
+        return Paginator(matches, BOOKING_EDITOR_PAGE_SIZE).get_page(self.request.GET.get("page"))
+
+    def _booking_states(self, bookings):
+        """Return the booking details that the user reviewed."""
+        return [
+            [booking.pk, booking.user_id, booking.cost_centre_id, booking.equipment_id, str(booking.slot)]
+            for booking in bookings
+        ]
+
+    def _editor_context(self, search, page, data=None):
+        """Build the formset and sign the state of the rows it displays."""
+        bookings = list(page)
+        initial = [{"user": booking.user_id, "cost_centre": booking.cost_centre_id} for booking in bookings]
+        formset = BOOKING_ASSIGNMENT_FORMSET(data, initial=initial, prefix="bookings")
+        snapshot = signing.Signer(salt="bookings.editor").sign_object(self._booking_states(bookings))
+        return self.get_context_data(
+            search=search, page=page, formset=formset, rows=list(zip(bookings, formset.forms)), snapshot=snapshot
+        )
+
+    def _render_confirmation(self, bookings, token, form):
+        """Show every selected booking and the confirmation form."""
+        return self.response_class(
+            request=self.request,
+            template="bookings/confirm_booking_delete.html",
+            context=self.get_context_data(bookings=bookings, token=token, form=form),
+        )
+
+    def _review_deletions(self, request, context):
+        """Validate the selection against the displayed page before asking for confirmation."""
+        selected_ids = set(request.POST.getlist("delete_booking"))
+        bookings = [booking for booking in context["page"] if str(booking.pk) in selected_ids]
+        if not selected_ids or len(bookings) != len(selected_ids):
+            context["error"] = "Select one or more bookings from this page to delete."
+            return self.render_to_response(context, status=400)
+        token = signing.Signer(salt="bookings.editor.delete").sign_object(self._booking_states(bookings))
+        return self._render_confirmation(bookings, token, forms.BookingDeleteForm())
+
+    def _delete_confirmed(self, request, search):
+        """Delete the signed selection atomically after validating the confirmation."""
+        token = request.POST.get("delete_token", "")
+        try:
+            states = signing.Signer(salt="bookings.editor.delete").unsign_object(token)
+        except signing.BadSignature:
+            states = []
+        matches = search.filter_queryset(models.BookingEntry.objects.all()).order_by().values("pk")
+        bookings = list(
+            models.BookingEntry.objects.filter(pk__in=matches)
+            .filter(pk__in=[state[0] for state in states])
+            .select_related("equipment", "user", "cost_centre")
+            .order_by("equipment_id", "slot", "pk")
+            .select_for_update(of=("self",))
+        )
+        if not bookings or self._booking_states(bookings) != states:
+            context = self._editor_context(search, self._get_page(search))
+            context["error"] = "The selected bookings have changed. Review the results and select them again."
+            return self.render_to_response(context, status=409)
+        form = forms.BookingDeleteForm(request.POST)
+        if not form.is_valid():
+            return self._render_confirmation(bookings, token, form)
+        for booking in bookings:
+            booking.delete()
+        messages.success(request, f"Bookings deleted: {len(bookings)}.")
+        return redirect(reverse("bookings:edit_bookings", query=request.GET))
+
+    def get(self, request, *args, **kwargs):
+        """Display the filters and the current page of matching bookings.
+
+        Args:
+            request (HttpRequest):
+                The request containing the search filters.
+            *args:
+                Additional URL arguments.
+
+        Keyword Parameters:
+            **kwargs:
+                Additional named URL arguments.
+
+        Returns:
+            (TemplateResponse):
+                The booking editor.
+
+        Examples:
+            >>> response = client.get(reverse("bookings:edit_bookings"))
+        """
+        search = forms.BookingEntrySearchForm(request.GET or None)
+        if not search.is_valid():
+            return self.render_to_response(self.get_context_data(search=search, page=None))
+        return self.render_to_response(self._editor_context(search, self._get_page(search)))
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        """Save assignments or process the bulk deletion workflow.
+
+        Args:
+            request (HttpRequest):
+                The search filters and submitted booking assignments.
+            *args:
+                Additional URL arguments.
+
+        Keyword Parameters:
+            **kwargs:
+                Additional named URL arguments.
+
+        Returns:
+            (HttpResponse):
+                A redirect after saving, or the editor with validation errors.
+
+        Examples:
+            >>> response = client.post(editor_url, formset_data)
+        """
+        search = forms.BookingEntrySearchForm(request.GET)
+        if not search.is_valid():
+            return self.render_to_response(self.get_context_data(search=search, page=None), status=400)
+        action = request.POST.get("action")
+        if action == "confirm_delete":
+            return self._delete_confirmed(request, search)
+
+        saving = action == "save"
+        page = self._get_page(search, lock=saving)
+        context = self._editor_context(search, page, request.POST if saving else None)
+        if not constant_time_compare(context["snapshot"], request.POST.get("snapshot", "")):
+            context = self._editor_context(search, page)
+            context["error"] = "These results have changed. Review the bookings and try again."
+            return self.render_to_response(context, status=409)
+        if action == "review_delete":
+            return self._review_deletions(request, context)
+        if not saving:
+            return self.render_to_response(context, status=400)
+
+        formset = context["formset"]
+        if (
+            not formset.management_form.is_valid()
+            or formset.initial_form_count() != len(page)
+            or formset.management_form.cleaned_data["TOTAL_FORMS"] != len(page)
+        ):
+            context = self._editor_context(search, page)
+            context["error"] = "The submitted booking rows are incomplete. Try again."
+            return self.render_to_response(context, status=400)
+        if not formset.is_valid():
+            return self.render_to_response(context)
+
+        changed = 0
+        for booking, form in context["rows"]:
+            if form.has_changed():
+                # Reassign historical bookings without recalculating charges or rescheduling.
+                updates = {field: form.cleaned_data[field] for field in form.changed_data}
+                changed += models.BookingEntry.objects.filter(pk=booking.pk).update(**updates)
+        if changed:
+            messages.success(request, f"Bookings updated: {changed}.")
+        else:
+            messages.info(request, "No bookings changed.")
+        return redirect(reverse("bookings:edit_bookings", query=request.GET))
+
+
 class BookingRecordsView(IsAuthenticaedViewMixin, FormListView):
     """View for filtering and reporting on booking records.
 
@@ -586,39 +777,7 @@ class BookingRecordsView(IsAuthenticaedViewMixin, FormListView):
                 True
 
         """
-        if not self.form.is_valid():
-            return self.model.objects.none()
-        data = self.form.cleaned_data
-        qs = super().get_queryset()
-
-        start = DEFAULT_TZ.localize(dt.combine(data["from_date"], dt.min.time()))
-        end = DEFAULT_TZ.localize(dt.combine(data["to_date"], dt.max.time()))
-        qs = qs.filter(slot__overlap=DateTimeTZRange(start, end))
-
-        if data["equipment"]:
-            qs = qs.filter(equipment__in=data["equipment"])
-        if data["user"]:
-            qs = qs.filter(user__in=data["user"])
-        if data.get("user_group"):
-            qs = qs.filter(user__groups__in=data["user_group"]).distinct()
-        if data["cost_centre"]:
-            # Build Q objects using MPTT tree fields for efficient filtering
-            cost_centre_queries = []
-            for sqs in data["cost_centre"].all():
-                # Use MPTT indexed fields to find all descendants (including self)
-                # A node is a descendant if: tree_id matches AND lft is between parent's lft and rght
-                cost_centre_queries.append(
-                    Q(
-                        cost_centre__tree_id=sqs.tree_id,
-                        cost_centre__lft__gte=sqs.lft,
-                        cost_centre__lft__lte=sqs.rght,
-                    )
-                )
-
-            # Combine with OR
-            if cost_centre_queries:
-                qs = qs.filter(reduce(operator.or_, cost_centre_queries))
-        return qs
+        return self.form.filter_queryset(super().get_queryset())
 
     def get_context_data(self, **kwargs):
         """Build context data including processed booking records.

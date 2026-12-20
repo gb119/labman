@@ -1,17 +1,57 @@
+{% if show_cost_centre_actions and request.user.is_superuser %}
+    {% url "accounts:link_user_cost_centre" account.username as link_url %}
+{% endif %}
+<div class="row bg-secondary">
+    <div class="col-md-4"><h5>Name</h5></div>
+    <div class="col-md-2"><h5>Code</h5></div>
+    <div class="{% if link_url %}col-md-4{% else %}col-md-6{% endif %}"><h5>Description</h5></div>
+    {% if link_url %}<div class="col-md-2"><span class="visually-hidden">Actions</span></div>{% endif %}
+</div>
 {% for cost_centre in account.project.all %}
-    <div class="row">
-        <div class="col col-md-6">
-            <h5>{{ cost_centre.name }}</h5>
-            <p>{{ cost_centre.short_name }} ({{ cost_centre.account_code }})</p>
+    <div class="row py-2">
+        <div class="col-md-4">
+            {{ cost_centre.name }}
+            {% if forloop.first %}<span class="badge bg-secondary">Default</span>{% endif %}
         </div>
-        <div class="col col-md-6" id="cost_centre_description_{{ cost_centre.id }}">
+        <div class="col-md-2">{{ cost_centre.short_name }} ({{ cost_centre.account_code }})</div>
+        <div class="{% if link_url %}col-md-4{% else %}col-md-6{% endif %}" id="cost_centre_description_{{ cost_centre.id }}">
             {{ cost_centre.description|safe|truncatewords_html:10 }}
             {% if cost_centre.description|safe|truncatewords_html:10 != cost_centre.description|safe %}
-                <a href="/" hx-get="/costings/lookups/cost_centres/"
+                <a href="/" hx-get="{% url 'costings:cost_centre_filter' %}"
                    hx-target="#cost_centre_description_{{ cost_centre.id }}"
                    hx-vars='{"cost_centre_id":"{{ cost_centre.id }}"}'
                    id="full_description"> more...</a>
             {% endif %}
         </div>
+        {% if link_url %}
+            {% url 'accounts:edit_user_cost_centre' account.username cost_centre.pk as edit_url %}
+            <div class="col-md-2 d-flex justify-content-md-end align-items-start gap-2">
+                <button type="button" class="btn btn-link p-0 fs-4"
+                        hx-get="{{ edit_url }}" hx-target="#dialog" aria-label="Edit link to {{ cost_centre.name }}"
+                        title="Edit cost centre link">
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                </button>
+                <form method="post" action="{{ edit_url }}" hx-post="{{ edit_url }}" hx-target="#project"
+                      hx-confirm="Unlink {{ cost_centre.name }} from {{ account.username }}?">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="unlink">
+                    <button type="submit" class="btn btn-link text-danger p-0 fs-4"
+                            aria-label="Unlink {{ cost_centre.name }}" title="Unlink cost centre">
+                        <i class="fa-solid fa-link-slash" aria-hidden="true"></i>
+                    </button>
+                </form>
+            </div>
+        {% endif %}
     </div>
+{% empty %}
+    <p class="my-3">No cost centres are linked to this account.</p>
 {% endfor %}
+{% if link_url %}
+    <nav class="navbar navbar-dark bg-dark" aria-label="Cost centre actions">
+        <div class="container-fluid">
+            <button type="button" class="btn text-white" hx-get="{{ link_url }}" hx-target="#dialog">
+                <i class="bi bi-link" aria-hidden="true"></i> Link cost centre…
+            </button>
+        </div>
+    </nav>
+{% endif %}

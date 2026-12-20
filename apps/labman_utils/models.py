@@ -837,9 +837,10 @@ class ResourceedObject(NamedObject):
                 True
 
         """
-        if self.photos.all().count() == 0:
+        photo = self.photos.first()
+        if photo is None:
             return ""
-        return format_html(f"<img src='{self.photos.first().get_thumbnail_url()}' alt='Picture of {self.name}'/>")
+        return format_html('<img src="{}" alt="Picture of {}"/>', photo.get_thumbnail_url(), self.name)
 
     @property
     def photo(self):
@@ -856,9 +857,10 @@ class ResourceedObject(NamedObject):
                 True
 
         """
-        if self.photos.all().count() == 0:
+        photo = self.photos.first()
+        if photo is None:
             return ""
-        return format_html(f"<img src='{self.photos.first().get_display_url()}' alt='Picture of {self.name}'/>")
+        return format_html('<img src="{}" alt="Picture of {}"/>', photo.get_display_url(), self.name)
 
     @property
     def all_files_dict(self):

@@ -31,21 +31,24 @@
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="project-tab"
-                        hx-get="{{ request.get_full_path }}" hx-target="#project"
+                        hx-get="{% url 'accounts:user_cost_centres' account.username %}" hx-target="#project"
+                        hx-trigger="click, refreshProfileCostCentres from:body consume"
                         data-bs-toggle="tab" data-bs-target="#project"
                         type="button" role="tab" aria-controls="project"
-                        aria-selected="false">Project</button>
+                        aria-selected="false">Projects / Cost Centres</button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="underlings-tab"
-                        hx-get="{{ request.get_full_path }}" hx-target="#underlings"
+                        hx-get="{% url 'accounts:user_managed_accounts' account.username %}" hx-target="#underlings"
+                        hx-trigger="click, refreshProfileManagedAccounts from:body consume"
                         data-bs-toggle="tab" data-bs-target="#underlings"
                         type="button" role="tab" aria-controls="underlings"
                         aria-selected="false">Manages</button>
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="userlist-tab"
-                        hx-get="{{ request.get_full_path }}" hx-target="#userlist"
+                        hx-get="{% url 'accounts:profile_userlist' account.username %}" hx-target="#userlist"
+                        hx-trigger="click, refreshProfileUserList from:body consume"
                         data-bs-toggle="tab" data-bs-target="#userlist"
                         type="button" role="tab" aria-controls="userlist"
                         aria-selected="false">Userlist</button>
@@ -71,12 +74,32 @@
                     <div class="col col-md-3">Username :</div><div class="col col-md-9">{{ account.username }}</div>
                 </div>
                 <div class="row">
-                    <div class="col col-md-3">Email Address :</div><div class="col col-med-9">{{ account.email|urlize }}</div>
+                    <div class="col col-md-3">
+                        Email Address :
+                        {% if request.user.is_superuser %}
+                            <button type="button" class="btn btn-link btn-sm p-0 ms-1"
+                                    hx-get="{% url 'accounts:edit_user_email' account.username %}" hx-target="#dialog"
+                                    aria-label="Edit email address" title="Edit email address">
+                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                            </button>
+                        {% endif %}
+                    </div>
+                    <div class="col col-md-9">{{ account.email|urlize }}</div>
                 </div>
                 <div class="row">
-                    <div class="col col-md-3">Manager :</div><div class="col col-md-9">
+                    <div class="col col-md-3">
+                        Manager :
+                        {% if request.user.is_superuser %}
+                            <button type="button" class="btn btn-link btn-sm p-0 ms-1"
+                                    hx-get="{% url 'accounts:edit_user_manager' account.username %}" hx-target="#dialog"
+                                    aria-label="Edit manager" title="Edit manager">
+                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                            </button>
+                        {% endif %}
+                    </div>
+                    <div class="col col-md-9">
                         {% if account.manager %}
-                            <a href="/accounts/user/{{ account.manager.username }}">{{ account.manager.display_name }}</a>
+                            <a href="{% url 'accounts:user_account' account.manager.username %}">{{ account.manager.display_name }}</a>
                         {% else %}
                             {{ account.display_name }}
                         {% endif %}
@@ -110,7 +133,11 @@
                     </div>
                 {% endif %}
             </div>
-            <div class="tab-pane" id="project" role="tabpanel" aria-labelledby="project-tab"></div>
+            <div class="tab-pane" id="project" role="tabpanel" aria-labelledby="project-tab">
+                <div class="spinner-border text-danger" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
             <div class="tab-pane" id="underlings" role="tabpanel" aria-labelledby="underlings-tab"></div>
             <div class="tab-pane" id="userlist" role="tabpanel" aria-labelledby="userlist-tab"></div>
         </div>

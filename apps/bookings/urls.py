@@ -78,4 +78,5 @@ urlpatterns = [
     path("cal/<str:cat>/", views.CategoryCalendarView.as_view(), name="equipment_calendar_cat"),
     path("book/<int:equipment>/<float:ts>/", views.BookingDialog.as_view(), name="equipment_booking"),
     path("reporting/", views.BookingRecordsView.as_view(), name="reporting"),
+    path("edit/", views.BookingEditorView.as_view(), name="edit_bookings"),
 ]

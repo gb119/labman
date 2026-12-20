@@ -3,6 +3,9 @@
 {% load labman_tags %}
 {% block content %}
     <h2>Usage Reporting</h2>
+    {% if request.user.is_superuser %}
+        <p><a href="{% url 'bookings:edit_bookings' %}">Edit bookings</a></p>
+    {% endif %}
     <form id="reporting" method="POST"
           action="{% url 'bookings:reporting' %}"
           encoding='multipart/form-data'>

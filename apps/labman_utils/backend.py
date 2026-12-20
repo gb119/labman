@@ -279,18 +279,16 @@ class LeedsAdfsBaseBackend(AdfsAuthCodeBackend):
             return
 
     def update_user_groups(self, user, claim_groups):
-        """Update user group memberships based on LDAP or claim information.
+        """Update user group memberships based on group claims.
 
         Args:
             user (django.contrib.auth.models.User):
                 The user account to update.
             claim_groups (list):
-                List of group names from claims or external sources.
+                List of group names obtained during ADFS authentication.
 
         Notes:
-            This is a stub method that logs the request but does not perform any actual
-            updates. Full LDAP lookup and group synchronisation should be implemented
-            in the future.
+            This stub logs the request. Group synchronisation is unimplemented.
 
 
         Examples:
@@ -314,9 +312,7 @@ class LeedsAdfsBaseBackend(AdfsAuthCodeBackend):
                 List of group names the user belongs to.
 
         Notes:
-            This is a stub method that logs the request but does not perform any actual
-            updates. Future implementations should include LDAP lookup to determine
-            appropriate user permissions based on group memberships.
+            This stub logs the request. Permission updates from group claims are unimplemented.
 
 
         Examples:

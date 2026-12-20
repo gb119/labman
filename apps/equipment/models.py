@@ -720,7 +720,7 @@ class UserListEntry(models.Model):
             self.role = Role.default
         if self.pk and not self.hold:  # Check if the role has increased and hold if so
             old = UserListEntry.objects.get(pk=self.pk)
-            if old.role.level < self.role.level:  # Old role level was lower
+            if old.role_id is None or old.role.level < self.role.level:
                 self.hold = True
         elif not self.pk:  # New User List entries need to be held
             self.hold = True

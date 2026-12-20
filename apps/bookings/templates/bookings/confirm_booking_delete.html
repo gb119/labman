@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load django_bootstrap5 %}
+
+{% block title %}{{ block.super }}Confirm booking deletions{% endblock title %}
+
+{% block content %}
+    <h2>Confirm booking deletions</h2>
+    <div class="table-responsive">
+        <table class="table">
+            <caption class="caption-top">{{ bookings|length }} booking{{ bookings|length|pluralize }} selected for deletion</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Equipment</th>
+                    <th scope="col">Starts</th>
+                    <th scope="col">Ends</th>
+                    <th scope="col">User</th>
+                    <th scope="col">Cost centre</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for booking in bookings %}
+                    <tr>
+                        <th scope="row">{{ booking.equipment }}</th>
+                        <td>{{ booking.slot.lower }}</td>
+                        <td>{{ booking.slot.upper }}</td>
+                        <td>{{ booking.user }}</td>
+                        <td>{{ booking.cost_centre|default_if_none:"None" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <form method="post" action="{% querystring %}">
+        {% csrf_token %}
+        <input type="hidden" name="delete_token" value="{{ token }}">
+        {% bootstrap_form form %}
+        <button type="submit" name="action" value="confirm_delete" class="btn btn-danger">Delete selected bookings</button>
+        <a class="btn btn-secondary" href="{% url 'bookings:edit_bookings' %}{% querystring %}">Cancel</a>
+    </form>
+{% endblock content %}

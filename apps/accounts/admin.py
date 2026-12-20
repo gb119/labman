@@ -20,6 +20,7 @@ from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group
 from django.contrib.flatpages.models import FlatPage
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 # external imports
@@ -462,11 +463,11 @@ class AccountrAdmin(ImportExportMixin, UserAdmin):
                 True
 
         """
-        if obj.mugshot:
+        if mugshot := obj.mugshot:
             return format_html(
-                f"<img src='{obj.mugshot.get_admin_thumbnail_url()}' alt='Picture of {obj.display_name}' />"
+                '<img src="{}" alt="Picture of {}" />', mugshot.get_admin_thumbnail_url(), obj.display_name
             )
-        return format_html("&nbsp;")
+        return mark_safe("&nbsp;")
 
     photo_tag.short_description = "Image"
     photo_tag.allow_tags = True

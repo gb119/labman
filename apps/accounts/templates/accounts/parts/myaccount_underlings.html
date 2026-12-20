@@ -1,48 +1,66 @@
-{% if account.managing.count %}
-    <div class="row bg-secondary">
-        <div class="col col-md-3">
-            <h5>Name & Username</h5>
-        </div>
-        <div class="col col-md-2">
-            <h5>Thumbnail</h5>
-        </div>
-        <div class="col col-md-2">
-            <h5>Status</h5>
-        </div>
-        <div class="col col-md-2">
-            <h5>Manager</h5>
-        </div>
-        <div class="col col-md-3">
-            <h5>Project</h5>
-        </div>
-    </div>
-{% else %}
-    <h5>{{ account.first_name }} {{ account.last_name }} has nobody they manager.</h5>
+{% if show_managed_account_actions and request.user.is_superuser %}
+    {% url "accounts:link_managed_account" account.username as link_url %}
 {% endif %}
 {% for underling in account.managing.all %}
-    <div class="row">
-        <div class="col col-md-2">
+    {% if forloop.first %}
+        <div class="row bg-secondary">
+            <div class="col-md-3"><h5>Name &amp; Username</h5></div>
+            <div class="col-md-2"><h5>Thumbnail</h5></div>
+            <div class="col-md-2"><h5>Status</h5></div>
+            <div class="col-md-2"><h5>Manager</h5></div>
+            <div class="{% if link_url %}col-md-2{% else %}col-md-3{% endif %}"><h5>Project</h5></div>
+            {% if link_url %}<div class="col-md-1"><span class="visually-hidden">Actions</span></div>{% endif %}
+        </div>
+    {% endif %}
+    <div class="row py-2">
+        <div class="col-md-2">
             <span>{% if underling.title %}{{ underling.title }} {% endif %}
                 {{ underling.first_name }} {{ underling.last_name }}</span>
         </div>
-        <div class="col col-md-1">
-            <a href="/accounts/user/{{ underling.username }}">{{ underling.username }}</a>
+        <div class="col-md-1">
+            <a href="{% url 'accounts:user_account' underling.username %}">{{ underling.username }}</a>
         </div>
-        <div class="col col-md-2">
+        <div class="col-md-2">
             {% if underling.mugshot %}
-                <img src="{{ underling.mugshot.get_thumbnail_url }}" alt="Picture of {{ underling.display_name" style="margin-top:5px;"/>
+                <img src="{{ underling.mugshot.get_thumbnail_url }}" alt="Picture of {{ underling.display_name }}" />
             {% endif %}
         </div>
-        <div class="col col-md-2">
+        <div class="col-md-2">
             <span>{{ underling.groups.first.name }} - {{ underling.research_group.code }}</span>
         </div>
-        <div class="col col-md-2">
+        <div class="col-md-2">
             {% if underling.manager %}
-                <a href="/accounts/user/{{ underling.manager.username }}">{{ underling.manager.formal_name }}</a>
+                <a href="{% url 'accounts:user_account' underling.manager.username %}">{{ underling.manager.formal_name }}</a>
             {% endif %}
         </div>
-        <div class="col col-md-3">
+        <div class="{% if link_url %}col-md-2{% else %}col-md-3{% endif %}">
             <span>{% for project in underling.project.all %}{{ project.name }}<br/>{% endfor %}</span>
         </div>
+        {% if link_url %}
+            <div class="col-md-1 text-md-end">
+                {% if underling.pk != account.pk %}
+                    {% url "accounts:unlink_managed_account" account.username underling.pk as unlink_url %}
+                    <form method="post" action="{{ unlink_url }}" hx-post="{{ unlink_url }}" hx-target="#underlings"
+                          hx-confirm="Unlink {{ underling.username }} from {{ account.username }}?">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-link text-danger p-0 fs-4"
+                                aria-label="Unlink {{ underling.username }}" title="Unlink account">
+                            <i class="fa-solid fa-link-slash" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        {% endif %}
     </div>
+{% empty %}
+    <p class="my-3">{{ account.display_name }} manages no accounts.</p>
 {% endfor %}
+{% if link_url %}
+    <nav class="navbar navbar-dark bg-dark" aria-label="Managed account actions">
+        <div class="container-fluid">
+            <button type="button" class="btn text-white" hx-get="{{ link_url }}" hx-target="#dialog">
+                <i class="bi bi-link" aria-hidden="true"></i> Link account…
+            </button>
+        </div>
+    </nav>
+{% endif %}

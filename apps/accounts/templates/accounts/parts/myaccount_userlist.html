@@ -1,24 +1,26 @@
+{% if show_userlist_actions and request.user.is_superuser %}
+    {% url 'accounts:create_userlist_entry' account.username as create_url %}
+{% endif %}
 {% for entry in account.equipmentlist.all %}
     {% if forloop.first %}
         <div class="row bg-secondary">
-            <div class="col col-md-4"><h5>Equipment</h5></div>
-            <div class="col col-md-2"><h5>Role</h5></div>
-            <div class="col col-md-3"><h5>Signed</h5></div>
-            <div class="col col-md-3"><h5>Bookings</h5></div>
+            <div class="col-md-4"><h5>Equipment</h5></div>
+            <div class="col-md-2"><h5>Role</h5></div>
+            <div class="{% if create_url %}col-md-2{% else %}col-md-3{% endif %}"><h5>Signed</h5></div>
+            <div class="{% if create_url %}col-md-2{% else %}col-md-3{% endif %}"><h5>Bookings</h5></div>
+            {% if create_url %}<div class="col-md-2"><span class="visually-hidden">Actions</span></div>{% endif %}
         </div>
-    {%endif %}
-    <div class="row">
-        <div class="col col-md-2">                {{ entry.equipment.thumbnail }}
+    {% endif %}
+    <div class="row py-2">
+        <div class="col-md-2">{{ entry.equipment.thumbnail }}</div>
+        <div class="col-md-2">
+            <a href="{% url 'equipment:equipment_detail' entry.equipment_id %}">{{ entry.equipment }}</a>
         </div>
-        <div class="col col-md-2">
-            <a href="/equipment/equipment_detail/{{ entry.equipment.pk }}/">
-                {{ entry.equipment }}
-            </a>
-        </div><div class="col col-md-2">{{ entry.role }}</div>
-        <div class="col col-md-3">
+        <div class="col-md-2">{{ entry.role|default_if_none:"—" }}</div>
+        <div class="{% if create_url %}col-md-2{% else %}col-md-3{% endif %}">
             {% if entry.hold %}
                 {% if request.user == account %}
-                    <a href="/equipment/sign-off/{{ entry.equipment.pk }}/">Sign Off</a>
+                    <a href="{% url 'equipment:sign-off' entry.equipment_id %}">Sign Off</a>
                 {% else %}
                     <span>User needs to sign</span>
                 {% endif %}
@@ -26,12 +28,40 @@
                 {{ entry.updated }}
             {% endif %}
         </div>
-        <div class="col col-md-3">
+        <div class="{% if create_url %}col-md-2{% else %}col-md-3{% endif %}">
+            {% if entry.admin_hold %}
+                <span class="d-block">Management hold</span>
+            {% endif %}
             {% if entry.hold %}
                 Booking Not Available
             {% else %}
                 <a href="{{ entry.equipment.schedule }}">Schedule</a>
             {% endif %}
         </div>
+        {% if create_url %}
+            {% url 'accounts:edit_userlist_entry' account.username entry.pk as edit_url %}
+            <div class="col-md-2 d-flex justify-content-md-end align-items-start gap-2">
+                <button type="button" class="btn btn-link p-0 fs-5" hx-get="{{ edit_url }}" hx-target="#dialog"
+                        aria-label="Edit {{ entry.equipment }} entry" title="Edit user-list entry">
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn btn-link text-danger p-0 fs-5" hx-delete="{{ edit_url }}"
+                        hx-target="#userlist" hx-confirm="Delete {{ account.username }}'s entry for {{ entry.equipment }}?"
+                        aria-label="Delete {{ entry.equipment }} entry" title="Delete user-list entry">
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+            </div>
+        {% endif %}
     </div>
+{% empty %}
+    <p class="my-3">No equipment user-list entries.</p>
 {% endfor %}
+{% if create_url %}
+    <nav class="navbar navbar-dark bg-dark" aria-label="User-list actions">
+        <div class="container-fluid">
+            <button type="button" class="btn text-white" hx-get="{{ create_url }}" hx-target="#dialog">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> Create user-list entry…
+            </button>
+        </div>
+    </nav>
+{% endif %}

@@ -1,0 +1,39 @@
+{% load django_bootstrap5 %}
+<div class="modal-content">
+    <div class="modal-header">
+        <h5 class="modal-title">{% if link_form %}Link cost centre{% else %}Edit cost centre link{% endif %}</h5>
+    </div>
+    {% if link_form %}
+        <form method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#dialog">
+            {% csrf_token %}
+            <div class="modal-body">
+                {% bootstrap_form link_form %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Link cost centre</button>
+            </div>
+        </form>
+    {% else %}
+        <div class="modal-body">
+            {% if cost_centre %}
+                <p class="mb-0">
+                    {{ cost_centre.name }} ({{ cost_centre.account_code }})
+                    {% if is_default %}<span class="badge bg-secondary">Default</span>{% endif %}
+                </p>
+            {% else %}
+                <p class="mb-0">This cost centre is no longer linked to the account.</p>
+            {% endif %}
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            {% if cost_centre and not is_default %}
+                <form method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#dialog">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="make_default">
+                    <button type="submit" class="btn btn-primary">Make default</button>
+                </form>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>

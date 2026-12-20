@@ -7,6 +7,32 @@
 A Django-based laboratory management system for managing equipment, bookings, users,
 and costs in research facilities.
 
+## Code quality and coverage reports
+
+Codacy analyses this repository through its GitHub integration; the retired `codacy`
+npm CLI is not required. The current code-quality and coverage results are available
+from the [LabMan Codacy dashboard](https://app.codacy.com/gh/gb119/labman/dashboard).
+The badges above show the latest grade and coverage recorded by Codacy.
+
+The `Tests` GitHub Actions workflow produces and collects coverage for every push and
+pull request to a supported branch:
+
+1. Pytest generates `coverage.xml` using `pytest-cov`.
+2. GitHub Actions stores the file as the `coverage-report` workflow artifact for 30
+   days. Open the relevant [Tests workflow run](https://github.com/gb119/labman/actions/workflows/tests.yml)
+   and download it from the **Artifacts** section when the raw XML report is required.
+3. The pinned `codacy-coverage-reporter-action` submits the same file to Codacy when
+   the repository's `CODACY_PROJECT_TOKEN` secret is configured.
+
+To generate the same report locally, activate the project's Django environment and run:
+
+```shell
+pytest --reuse-db --cov=apps --cov-report=term-missing --cov-report=xml
+```
+
+This writes `coverage.xml` in the repository root. Local reports are not submitted to
+Codacy automatically; normal collection and submission are handled by GitHub Actions.
+
 ## Overview
 
 LabMan is a comprehensive web application designed to help research laboratories

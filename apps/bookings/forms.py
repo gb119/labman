@@ -6,12 +6,21 @@ including booking entry forms, filtering forms, and custom widgets for
 date-time range selection.
 """
 
+# Python imports
+from datetime import datetime
+from functools import reduce
+from operator import or_
+
 # Django imports
 from django import forms
+from django.conf import settings
 from django.contrib.auth.models import Group
 from django.contrib.postgres.forms import RangeWidget
+from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
+from django.db.models import Q
 
 # external imports
+import pytz
 from accounts.autocomplete import AllUsersComplete, UserListAutoComplete
 from accounts.models import Account
 from autocomplete import AutocompleteWidget
@@ -182,43 +191,12 @@ class BookinngDialogForm(forms.ModelForm):
         }
 
 
-class BookingEntryFilterForm(forms.Form):
-    """A form for filtering and reporting on booking entries.
-
-            This form provides comprehensive filtering and output options for booking
-            entry reports. Users can filter by date range, users, equipment, user groups,
-            and cost centres, with options to control the ordering and output format of results.
-            Multiple selection is supported for user, equipment, user_group, and cost centre fields
-            using autocomplete widgets.
-
-    Attributes:
-        from_date (forms.DateField): The start date for the report period,
-            required field with custom date picker.
-        to_date (forms.DateField): The end date for the report period,
-            required field with custom date picker.
-        user (forms.ModelMultipleChoiceField): Optional filter for specific
-            users, supports multiple selection with autocomplete.
-        user_group (forms.ModelMultipleChoiceField): Optional filter for specific
-            user groups, supports multiple selection.
-        equipment (forms.ModelMultipleChoiceField): Optional filter for
-            specific equipment, supports multiple selection with autocomplete.
-        cost_centre (forms.ModelMultipleChoiceField): Optional filter for
-            specific cost centres, supports multiple selection with autocomplete.
-        order (forms.ChoiceField): Selection of grouping and sub-totalling
-            order for the report, with predefined combinations of user, user_group,
-            equipment, and project (cost centre).
-        reverse (forms.BooleanField): Optional flag to reverse the order of
-            sub-totals in the report.
-        output (forms.ChoiceField): Selection of output format, including
-            HTML, CSV, Excel, PDF, or raw Excel records.
-
+class BookingEntrySearchForm(forms.Form):
+    """Filter bookings by date range, user, user group, equipment and cost centre.
 
     Examples:
-        Inspect the public interface in an interactive session::
-
-            >>> BookingEntryFilterForm.__name__
-            'BookingEntryFilterForm'
-
+        >>> BookingEntrySearchForm().is_bound
+        False
     """
 
     from_date = forms.DateField(required=True, widget=DateCustomInput())
@@ -244,6 +222,72 @@ class BookingEntryFilterForm(forms.Form):
         required=False,
         widget=AutocompleteWidget(options={"multiselect": True}, ac_class=CostCentreAutocomplete),
     )
+
+    def clean(self):
+        """Validate the order of the search dates.
+
+        Returns:
+            (dict):
+                The cleaned search fields.
+
+        Examples:
+            >>> form = BookingEntrySearchForm(
+            ...     {"from_date": "2026-02-01", "to_date": "2026-01-01"}
+            ... )
+            >>> form.is_valid()
+            False
+        """
+        data = super().clean()
+        if data.get("from_date") and data.get("to_date") and data["from_date"] > data["to_date"]:
+            self.add_error("to_date", "Enter an end date on or after the start date.")
+        return data
+
+    def filter_queryset(self, queryset):
+        """Apply the validated search fields to a booking queryset.
+
+        Args:
+            queryset (QuerySet):
+                The bookings available to search.
+
+        Returns:
+            (QuerySet):
+                The matching bookings, or an empty queryset for an invalid form.
+
+        Examples:
+            >>> form = BookingEntrySearchForm()
+            >>> matches = form.filter_queryset(BookingEntry.objects.all())
+        """
+        if not self.is_valid():
+            return queryset.none()
+
+        data = self.cleaned_data
+        timezone = pytz.timezone(settings.TIME_ZONE)
+        start = timezone.localize(datetime.combine(data["from_date"], datetime.min.time()))
+        end = timezone.localize(datetime.combine(data["to_date"], datetime.max.time()))
+        queryset = queryset.filter(slot__overlap=DateTimeTZRange(start, end))
+
+        for field in ("equipment", "user"):
+            if data[field]:
+                queryset = queryset.filter(**{f"{field}__in": data[field]})
+        if data["user_group"]:
+            queryset = queryset.filter(user__groups__in=data["user_group"]).distinct()
+        if data["cost_centre"]:
+            subtrees = (
+                Q(cost_centre__tree_id=centre.tree_id, cost_centre__lft__range=(centre.lft, centre.rght))
+                for centre in data["cost_centre"]
+            )
+            queryset = queryset.filter(reduce(or_, subtrees))
+        return queryset
+
+
+class BookingEntryFilterForm(BookingEntrySearchForm):
+    """Add grouping, sort direction and export options to the booking search.
+
+    Examples:
+        >>> "output" in BookingEntryFilterForm().fields
+        True
+    """
+
     order = forms.ChoiceField(
         choices=[
             ("user,equipment,cost_Centre", "User, Equipment & Project"),
@@ -269,3 +313,28 @@ class BookingEntryFilterForm(forms.Form):
         ],
         help_text="Output Format",
     )
+
+
+class BookingAssignmentForm(forms.Form):
+    """Edit the user and optional cost centre of an existing booking.
+
+    Examples:
+        >>> list(BookingAssignmentForm().fields)
+        ['user', 'cost_centre']
+    """
+
+    user = forms.ModelChoiceField(Account.objects.all(), widget=AutocompleteWidget(ac_class=AllUsersComplete))
+    cost_centre = forms.ModelChoiceField(
+        CostCentre.objects.all(), required=False, widget=AutocompleteWidget(ac_class=CostCentreAutocomplete)
+    )
+
+
+class BookingDeleteForm(forms.Form):
+    """Require explicit confirmation before deleting the selected bookings.
+
+    Examples:
+        >>> BookingDeleteForm({"confirm": "on"}).is_valid()
+        True
+    """
+
+    confirm = forms.BooleanField(label="I confirm that I want to delete the selected bookings.")

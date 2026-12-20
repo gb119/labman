@@ -248,7 +248,7 @@ class UserAutocomplete(autocomplete.Select2QuerySetView):
         if equipment is None or equipment == "":
             return Account.objects.none()
 
-        queryset = Account.objects.filter(user_of__equipment=equipment)
+        queryset = Account.objects.filter(user_of__pk=equipment)
 
         if self.q:
             username = Q(username__istartswith=self.q)

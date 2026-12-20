@@ -246,11 +246,12 @@ class CalTable(Table):
                 case 2:
                     self[idx_row, 0].content = f"<a href='{equipment.url}'>{equipment.name}</a>"
                 case 3:
-                    label = (
-                        f"<a href='{equipment.url}'>{equipment.name}</a><br/>"
-                        + f"<span style='font-size:smaller;'>{time.strftime('%I:%M %p')}</span>"
+                    self[idx_row, 0].content = format_html(
+                        '<a href="{}">{}</a><br/><span style="font-size:smaller;">{}</span>',
+                        equipment.url,
+                        equipment.name,
+                        time.strftime("%I:%M %p"),
                     )
-                    self[idx_row, 0].content = format_html(label)
             self[idx_row, 0].classes += " table-dark"
 
         self.classes += " table col-md-10 table-hover"

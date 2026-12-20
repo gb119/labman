@@ -28,6 +28,7 @@ from django.views.generic import TemplateView, UpdateView
 
 # external imports
 import pytz
+from accounts.forms import AccountListFilterForm
 from accounts.models import Account
 from bookings.forms import BookinngDialogForm
 from costings.models import CostCentre
@@ -51,6 +52,7 @@ from .models import DocumentSignOff, Equipment, Location, UserListEntry
 from .tables import CalTable
 
 DEFAULT_TZ = pytz.timezone(settings.TIME_ZONE)
+ACCOUNT_LIST_GROUPS = ("Academic", "Staff", "PDRA", "PostGrad", "Visitor", "Project")
 
 # Create your views here.
 
@@ -478,7 +480,6 @@ class ModelListView(HTMXProcessMixin, IsAuthenticaedViewMixin, views.generic.Lis
         context_object_locationstab (str): Context object name for locations.
         context_object_projectstab (str): Context object name for projects.
         context_object_documentstab (str): Context object name for documents.
-        context_object_accountstab (str): Context object name for accounts.
 
 
     Examples:
@@ -495,12 +496,12 @@ class ModelListView(HTMXProcessMixin, IsAuthenticaedViewMixin, views.generic.Lis
     template_name_projectstab = "equipment/parts/projects_list.html"
     template_name_documentstab = "equipment/parts/documents_list.html"
     template_name_accountstab = "equipment/parts/accounts_list.html"
+    template_name_accounts = template_name_accountstab
 
     context_object_equipmenttab = "equipment"
     context_object_locationstab = "locations"
     context_object_projectstab = "cost_centres"
     context_object_documentstab = "documents"
-    context_object_accountstab = "accounts"
 
     def get_queryset(self):
         """Get different querysets for each HTMX query.
@@ -522,7 +523,7 @@ class ModelListView(HTMXProcessMixin, IsAuthenticaedViewMixin, views.generic.Lis
         """
         if not getattr(self.request, "htmx", False):
             ret = {}
-            for grp in ["Academic", "Staff", "PDRA", "PostGrad", "Visitor", "Project"]:
+            for grp in ACCOUNT_LIST_GROUPS:
                 ret[grp] = Account.objects.filter(groups__name__icontains=grp).order_by("last_name", "first_name")
             return ret
         match getattr(self.request.htmx, "trigger", ""):
@@ -538,14 +539,49 @@ class ModelListView(HTMXProcessMixin, IsAuthenticaedViewMixin, views.generic.Lis
                     qs[category] = Document.objects.filter(category__document_type=category)
             case _:
                 qs = {}
-                for grp in ["Academic", "Staff", "PDRA", "PostGrad", "Visitor", "Project"]:
-                    if grp == "Academic":
-                        qs[grp] = Account.objects.filter(groups__name__icontains=grp).order_by(
-                            "last_name", "first_name"
-                        )
-                    else:
-                        qs[grp] = Account.objects.filter(groups__name__icontains=grp).count()
         return qs
+
+    def get_context_data_accountstab(self, **kwargs):
+        """Build the filtered account groups and populate the open group.
+
+        Keyword Parameters:
+            **kwargs:
+                Additional context supplied by the list view.
+
+        Returns:
+            (dict):
+                Filter form, matching group counts, and rows for the open group.
+
+        Examples:
+            >>> callable(ModelListView.get_context_data_accountstab)
+            True
+
+        """
+        context = super().get_context_data(**kwargs)
+        form = AccountListFilterForm(self.request.GET)
+        accounts = form.filter_accounts(Account.objects.all())
+        counts = dict(
+            accounts.filter(groups__name__in=ACCOUNT_LIST_GROUPS)
+            .order_by()
+            .values_list("groups__name")
+            .annotate(total=Count("pk", distinct=True))
+        )
+        groups = {group: counts[group] for group in ACCOUNT_LIST_GROUPS if group in counts}
+        open_group = self.request.GET.get("open_group")
+        if open_group not in groups:
+            open_group = next(iter(groups), None)
+        context.update(
+            account_filter_form=form,
+            account_filter_query=self.request.GET.urlencode(),
+            accounts=groups,
+            open_account_group=open_group,
+            account_list=accounts.filter(groups__name=open_group)
+            .select_related("manager", "research_group")
+            .prefetch_related("photos", "project"),
+        )
+        return context
+
+    get_context_data_accounts = get_context_data_accountstab
 
     def get_context_data_equipmenttab(self, **kwargs):
         """Extra context for equipment list.
@@ -913,8 +949,9 @@ class ToggleAccountActiveView(IsSuperuserViewMixin, views.View):
                 True
 
         """
-        if (accounts := Account.objects.filter(pk=pk)).count():
-            account = accounts.last()
-            account.is_active = not account.is_active
-            account.save(update_fields=["is_active"])
-        return render(request, "equipment/parts/account_active_toggle.html", {"account": account})
+        account = get_object_or_404(Account, pk=pk)
+        account.is_active = not account.is_active
+        account.save(update_fields=["is_active"])
+        response = render(request, "equipment/parts/account_active_toggle.html", {"account": account})
+        response["HX-Trigger-After-Swap"] = "refreshAccountList"
+        return response

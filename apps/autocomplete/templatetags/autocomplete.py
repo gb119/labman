@@ -169,7 +169,7 @@ def autocomplete(name, selected=None):
     parameter = urlencode({name: options_selected})
     get_url = f"{url}?{parameter}"
 
-    return format_html(("<div " f'hx-get="{get_url}"' 'hx-trigger="load"' 'hx-swap="outerHTML">' "</div>"))
+    return format_html('<div hx-get="{}" hx-trigger="load" hx-swap="outerHTML"></div>', get_url)
 
 
 @register.filter

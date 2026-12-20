@@ -9,6 +9,7 @@ management.
 """
 
 # Django imports
+from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser, Group
 from django.contrib.flatpages.models import FlatPage
 from django.db import models
@@ -21,6 +22,9 @@ from labman_utils.models import ResourceedObject
 from photologue.models import Photo
 from six import string_types
 from sortedm2m.fields import SortedManyToManyField
+
+# app imports
+from .fields import ProjectField
 
 # Create your models here.
 
@@ -117,7 +121,7 @@ class ResearchGroup(ResourceedObject):
         )
 
 
-class ActiveUsersManager(models.Manager):
+class ActiveUsersManager(BaseUserManager):
     """Prefilter the user accounts for just active users.
 
     Examples:
@@ -161,7 +165,7 @@ class Account(AbstractUser):
             Date when the account expires or user leaves.
         research_group (ForeignKey):
             Research group this account belongs to.
-        project (SortedManyToManyField):
+        project (ProjectField):
             Cost centres/projects associated with this account.
         manager (ForeignKey):
             The account's line manager (self-referential).
@@ -197,7 +201,7 @@ class Account(AbstractUser):
     research_group = models.ForeignKey(
         ResearchGroup, on_delete=models.SET_NULL, related_name="members", blank=True, null=True
     )
-    project = SortedManyToManyField(CostCentre, related_name="accounts", blank=True)
+    project = ProjectField(CostCentre, related_name="accounts", blank=True)
     manager = models.ForeignKey("Account", on_delete=models.SET_NULL, blank=True, null=True, related_name="managing")
     photos = SortedManyToManyField(Photo, blank=True, related_name="accounts")
     pages = SortedManyToManyField(FlatPage, blank=True)

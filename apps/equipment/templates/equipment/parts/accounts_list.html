@@ -1,88 +1,54 @@
-<div class="accordion" id="AccountsList">
-    {% for group,account_list in accounts.items %}
-        {% if forloop.first or account_list > 0 %}
+{% load django_bootstrap5 %}
+{% url 'equipment:lists' as lists_url %}
+<form id="accounts-filters" method="get" action="{{ lists_url }}"
+      hx-get="{{ lists_url }}" hx-target="#accounts" hx-sync="#accounts:replace"
+      hx-trigger="submit, refreshAccountList from:body consume"
+      hx-vals='js:{open_group: document.querySelector("#AccountsList .accordion-collapse.show")?.dataset.group || ""}'
+      class="row g-2 my-2 align-items-end">
+    {% for field in account_filter_form %}
+        <div class="col-sm-6 col-lg-3">
+            {% bootstrap_field field wrapper_class="mb-0" %}
+        </div>
+    {% endfor %}
+    <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Apply filters</button>
+        <a class="btn btn-outline-secondary" href="{{ lists_url }}"
+           hx-get="{{ lists_url }}" hx-target="#accounts" hx-sync="#accounts:replace">Clear filters</a>
+    </div>
+</form>
+
+{% if accounts %}
+    <div class="accordion" id="AccountsList">
+        {% for group, count in accounts.items %}
             <div class="accordion-item">
-                <h2 class="accordion-header" id="{{ group }}">
-                    <button class="accordion-button {% if   not forloop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse_{{ group }}"
-                            aria-expanded="{% if forloop.first %}true{% else %}false{% endif%}" aria-controls="collapse_{{ group }}">
-                        {{ group }}
+                <h2 class="accordion-header" id="accounts-heading-{{ group }}">
+                    <button class="accordion-button{% if group != open_account_group %} collapsed{% endif %}"
+                            type="button" data-bs-toggle="collapse" data-bs-target="#collapse_{{ group }}"
+                            aria-expanded="{% if group == open_account_group %}true{% else %}false{% endif %}"
+                            aria-controls="collapse_{{ group }}">
+                        {{ group }} ({{ count }})
                     </button>
                 </h2>
-                <div id="collapse_{{ group }}" class="accordion-collapse collapse{% if forloop.first %} show{% endif %}"
-                     aria-labelledby="{{ group }}" data-bs-parent="#AccountsList">
+                <div id="collapse_{{ group }}" data-group="{{ group }}"
+                     class="accordion-collapse collapse{% if group == open_account_group %} show{% endif %}"
+                     aria-labelledby="accounts-heading-{{ group }}" data-bs-parent="#AccountsList"
+                     {% if group != open_account_group %}
+                         hx-get="{% url 'accounts:list_accounts_by_group' group %}{% if account_filter_query %}?{{ account_filter_query }}{% endif %}"
+                         hx-trigger="shown.bs.collapse once" hx-target="find .accordion-body"
+                     {% endif %}>
                     <div class="accordion-body">
-                        {% if forloop.first %}
-                            {% for account in account_list %}
-                                {% if forloop.first %}
-                                    <div class="row bg-secondary">
-                                        <div class="col col-md-3">
-                                            <h5>Name & Username</h5>
-                                        </div>
-                                        <div class="col col-md-2">
-                                            <h5>Thumbnail</h5>
-                                        </div>
-                                        <div class="col col-md-2">
-                                            <h5>Status</h5>
-                                        </div>
-                                        <div class="col col-md-2">
-                                            <h5>Manager</h5>
-                                        </div>
-                                        <div class="col {% if request.user.is_superuser %}col-md-2{% else %}col-md-3{% endif %}">
-                                            <h5>Project</h5>
-                                        </div>
-                                        {% if request.user.is_superuser %}
-                                            <div class="col col-md-1">
-                                                <h5>Active</h5>
-                                            </div>
-                                        {% endif %}
-                                    </div>
-                                {% endif %}
-                                <div class="row">
-                                    <div class="col col-md-2">
-                                        <span>{% if account.title %}{{ account.title }} {% endif %}
-                                            {{ account.first_name }} {{ account.last_name }}</span>
-                                    </div>
-                                    <div class="col col-md-1">
-                                        <a href="/accounts/user/{{ account.username }}">{{ account.username }}</a>
-                                    </div>
-                                    <div class="col col-md-2">
-                                        {% if account.mugshot %}
-                                            <img src="{{account.mugshot.get_thumbnail_url }}" alt="Picture of {{ account.display_name" style="margin-top:5px;"/>
-                                        {% endif %}
-                                    </div>
-                                    <div class="col col-md-2">
-                                        <span>{{ account.groups.first.name }} - {{ account.research_group.code }}</span>
-                                    </div>
-                                    <div class="col col-md-2">
-                                        {% if account.manager %}
-                                            <a href="/accounts/user/{{ account.manager.username }}">{{ account.manager.formal_name }}</a>
-                                        {% endif %}
-                                    </div>
-                                    <div class="col {% if request.user.is_superuser %}col-md-2{% else %}col-md-3{% endif %}">
-                                        <span>{% for project in account.project.all %}{{ project.name }}<br/>{% endfor %}</span>
-                                    </div>
-                                    {% if request.user.is_superuser %}
-                                        <div class="col col-md-1">
-                                            {% include "equipment/parts/account_active_toggle.html" %}
-                                        </div>
-                                    {% endif %}
-                                </div>
-                            {% endfor %}
+                        {% if group == open_account_group %}
+                            {% include 'accounts/parts/account_list_by_group.html' %}
+                        {% else %}
+                            <div class="spinner-border text-danger" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
                         {% endif %}
                     </div>
                 </div>
             </div>
-        {% endif %}
-    {% endfor %}
-</div>
-
-
-<script>
-    const collapses = document.querySelectorAll('.accordion-collapse');
-    collapses.forEach(collapse => {
-        collapse.addEventListener('shown.bs.collapse', function () {
-            cid = collapse.id;
-            htmx.ajax('GET', '/accounts/list/'+cid+'/', { target: collapse.querySelector('.accordion-body') });
-        });
-    });
-</script>
+        {% endfor %}
+    </div>
+{% elif not account_filter_form.errors %}
+    <p class="my-3">No accounts match the filters.</p>
+{% endif %}

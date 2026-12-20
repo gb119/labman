@@ -231,9 +231,85 @@ class TestEquipmentViews:
         """Verify that ToggleAccountActiveView toggles the is_active flag for superusers."""
         url = reverse("equipment:toggle_account_active", kwargs={"pk": regular_user.pk})
         original_active = regular_user.is_active
-        client_superuser.post(url)
+        response = client_superuser.post(url)
         regular_user.refresh_from_db()
         assert regular_user.is_active is not original_active
+        assert response["HX-Trigger-After-Swap"] == "refreshAccountList"
+
+    @pytest.mark.django_db
+    def test_account_list_filters_apply_to_open_and_collapsed_groups(
+        self, client_logged_in, regular_user, superuser, research_group, cost_centre
+    ):
+        """Combine the filters and keep them when opening another account group."""
+        # external imports
+        from accounts.models import Account
+        from costings.models import CostCentre
+
+        academic = Group.objects.create(name="Academic")
+        staff = Group.objects.create(name="Staff")
+        other_centre = CostCentre.objects.create(name="Other cost centre", short_name="OC", account_code="ACC002")
+        regular_user.manager = superuser
+        regular_user.save(update_fields=["manager"])
+        regular_user.groups.add(academic)
+        regular_user.project.add(other_centre, cost_centre)
+
+        matching = Account.objects.create(username="matching-staff", manager=superuser, research_group=research_group)
+        inactive = Account.objects.create(
+            username="inactive-staff", manager=superuser, research_group=research_group, is_active=False
+        )
+        wrong_manager = Account.objects.create(username="wrong-manager", research_group=research_group)
+        wrong_group = Account.objects.create(username="wrong-group", manager=superuser)
+        wrong_project = Account.objects.create(
+            username="wrong-project", manager=superuser, research_group=research_group
+        )
+        for account in (matching, inactive, wrong_manager, wrong_group, wrong_project):
+            account.groups.add(staff)
+        for account in (matching, inactive, wrong_manager, wrong_group):
+            account.project.add(cost_centre)
+
+        url = reverse("equipment:lists")
+        filters = {
+            "is_active": "true",
+            "manager": superuser.pk,
+            "project": cost_centre.pk,
+            "research_group": research_group.pk,
+        }
+        response = client_logged_in.get(url, filters, HTTP_HX_REQUEST="true", HTTP_HX_TRIGGER="accounts-tab")
+        assert response.context["accounts"] == {"Academic": 1, "Staff": 1}
+        assert list(response.context["account_list"]) == [regular_user]
+        group_url = reverse("accounts:list_accounts_by_group", args=["Staff"])
+        assert f"{group_url}?is_active=true&amp;manager={superuser.pk}".encode() in response.content
+        response = client_logged_in.get(group_url, filters, HTTP_HX_REQUEST="true")
+        assert list(response.context["account_list"]) == [matching]
+
+        response = client_logged_in.get(
+            url, {**filters, "open_group": "Staff"}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="accounts"
+        )
+        assert response.context["open_account_group"] == "Staff"
+        assert list(response.context["account_list"]) == [matching]
+
+        response = client_logged_in.get(
+            url, {**filters, "is_active": "false"}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="accounts"
+        )
+        assert response.context["accounts"] == {"Staff": 1}
+        assert list(response.context["account_list"]) == [inactive]
+
+    @pytest.mark.django_db
+    def test_account_list_filters_handle_invalid_and_empty_results(self, client_logged_in, regular_user):
+        """Show filter errors and retain an empty state for valid searches without matches."""
+        regular_user.groups.add(Group.objects.create(name="Academic"))
+        url = reverse("equipment:lists")
+        response = client_logged_in.get(url, {"is_active": "false"}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="accounts")
+        assert b"No accounts match the filters." in response.content
+        assert not response.context["accounts"]
+
+        response = client_logged_in.get(url, {"manager": "invalid"}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="accounts")
+        assert response.context["account_filter_form"].has_error("manager", "invalid_choice")
+        assert not response.context["accounts"]
+
+        response = client_logged_in.get(url, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="accounts")
+        assert response.context["accounts"] == {"Academic": 1}
+        assert list(response.context["account_list"]) == [regular_user]
 
     @pytest.mark.django_db
     def test_sign_off_view_requires_login(self, client, equipment):

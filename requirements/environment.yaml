@@ -27,8 +27,8 @@ dependencies:
   - simple_html_table
   - django-picklefield
   - django-ical
-  - django-autocomplete-light
-  - django-bootstrap-datepicker-plus=5.0.5
+  - conda-forge::django-autocomplete-light=5.0.0
+  - django-bootstrap-datepicker-plus=6.0.0
   - django-floppyforms
   - ca-certificates
   - certifi
@@ -93,7 +93,6 @@ dependencies:
   - django-stubs-ext
   - django-tables2
   - django-tags-input
-  - django_auth_ldap_ad
   - djlint
   - exifread
   - html-for-docx

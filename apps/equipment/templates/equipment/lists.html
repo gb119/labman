@@ -40,6 +40,7 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="accounts-tab"
                         hx-get="{{ request.get_full_path }}" hx-target="#accounts"
+                        hx-include="#accounts" hx-sync="#accounts:replace"
                         data-bs-toggle="tab" data-bs-target="#accounts"
                         type="button" role="tab" aria-controls="accounts"
                         aria-selected="false">Accounts</button>
