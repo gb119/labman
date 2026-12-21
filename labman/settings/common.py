@@ -5,6 +5,9 @@ import socket
 import sys
 from pathlib import Path
 
+# app imports
+from .admin_theme import JAZZMIN_SETTINGS
+
 # Import some utility functions
 
 # #########################################################
@@ -81,8 +84,8 @@ print("#" * 80)
 DEFAULT_APPS = [
     "django_bootstrap5",
     "django.contrib.postgres",
-    "labman_suit.SuitConfig",
-    "django.contrib.admin",
+    "jazzmin",
+    "labman.admin_config.LabmanAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.flatpages",
@@ -347,26 +350,27 @@ CONSTANCE_ADDITIONAL_FIELDS = {
 }
 ###### Tinymce Settings ##################################
 
+# TinyMCE uses the script filename to locate its bundled plugins and skins.
+TINYMCE_JS_URL = f"{STATIC_URL}tinymce/tinymce.min.js"
 TINYMCE_DEFAULT_CONFIG = {
     "height": "480px",
-    "width": "800px",
+    "width": "100%",
     "menubar": "file edit view insert format tools table help",
-    "plugins": "advlist autolink lists link image charmap print preview anchor searchreplace visualblocks code "
-    "fullscreen insertdatetime media table paste code help wordcount",
-    "toolbar": "undo redo | bold italic underline strikethrough | fontselect fontsizeselect formatselect | alignleft "
+    "plugins": "advlist autolink lists link image charmap preview anchor searchreplace visualblocks code "
+    "fullscreen insertdatetime media table help wordcount",
+    "toolbar": "undo redo | bold italic underline strikethrough | fontfamily fontsize blocks | alignleft "
     "aligncenter alignright alignjustify | outdent indent |  numlist bullist checklist | forecolor "
     "backcolor casechange permanentpen formatpainter removeformat | pagebreak | charmap emoticons | "
-    "fullscreen  preview save print | insertfile image media pageembed template link anchor codesample | "
+    "fullscreen  preview save | insertfile image media pageembed template link anchor codesample | "
     "a11ycheck ltr rtl | showcomments addcomment code",
     "custom_undo_redo_levels": 10,
     "highlight_on_focus": True,
     "document_base_url": f"https://{DNS_NAME}",
     "relative_urls": True,
-    "language": "en_GB",  # To force a specific language instead of the Django current language.
+    "language": "en_US",
 }
 # TINYMCE_SPELLCHECKER = True
 # TINYMCE_COMPRESSOR = True
-###### Django Suit Menu ##################################
 
 # Import Applicaton-specific Settings
 for app in CUSTOM_APPS:

@@ -8,6 +8,8 @@ financial tracking objects within the labman application.
 # Django imports
 from django import forms
 from django.apps import apps
+from django.contrib.admin.widgets import FilteredSelectMultiple
+from django.utils.translation import gettext_lazy as _
 
 # external imports
 from labman_utils.fields import ObfuscatedCharField
@@ -18,6 +20,33 @@ from labman_utils.widgets import ObfuscatedTinyMCE
 from .models import CostCentre
 
 Account = apps.get_model(app_label="accounts", model_name="account")
+
+
+class CostCentreAdminForm(forms.ModelForm):
+    """Edit a cost centre and select the accounts linked to it.
+
+    Examples:
+        Use ``CostCentreAdminForm`` on a model admin to expose the reverse
+        account project relation as a People field.
+    """
+
+    people = forms.ModelMultipleChoiceField(
+        queryset=Account.objects.order_by("last_name", "first_name", "username"),
+        required=False,
+        label=_("People"),
+        widget=FilteredSelectMultiple(_("People"), is_stacked=False),
+    )
+
+    class Meta:
+        """Configure the model for the cost centre admin form."""
+
+        model = CostCentre
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and "people" in self.fields and "people" not in self.initial:
+            self.initial["people"] = list(self.instance.accounts.values_list("pk", flat=True))
 
 
 class CostCentreDialogForm(forms.ModelForm):

@@ -164,6 +164,52 @@ class TestEquipment:
         assert "/bookings/cal/" in equipment.schedule
 
 
+@pytest.mark.django_db
+def test_location_admin_uses_details_and_resource_tabs(client, superuser, location):
+    """Render Location details and each resource panel on add and edit."""
+    client.force_login(superuser)
+
+    for url in (
+        reverse("admin:equipment_location_add"),
+        reverse("admin:equipment_location_change", args=[location.pk]),
+    ):
+        response = client.get(url)
+
+        assert response.status_code == 200
+        adminform = response.context["adminform"]
+        details, resources = adminform
+        assert details.fields == ("name", "description", "parent")
+        assert resources.fields == ("photos", "pages", "files")
+        assert adminform.form.fields["files"].label == "Documents"
+        html = response.content.decode()
+        assert 'id="details-tab"' in html
+        assert 'id="resources-tab"' in html
+        assert html.count('<details class="field-accordion border rounded mb-3">') == 3
+        assert "js/admin-sortedm2m.js" in html
+
+
+@pytest.mark.django_db
+def test_equipment_admin_wraps_each_resource_field(client, superuser, equipment):
+    """Render each sorted Resources widget in its own collapsible panel."""
+    client.force_login(superuser)
+
+    for url in (
+        reverse("admin:equipment_equipment_add"),
+        reverse("admin:equipment_equipment_change", args=[equipment.pk]),
+    ):
+        response = client.get(url)
+
+        assert response.status_code == 200
+        html = response.content.decode()
+        resources = html.split('id="resources-tab"', 1)[1].split('id="shifts-tab"', 1)[0]
+        closed_panel = '<details class="field-accordion border rounded mb-3">'
+        panels = [panel.split("</details>", 1)[0] for panel in resources.split(closed_panel)[1:]]
+        assert len(panels) == 3
+        for field, panel in zip(("photos", "pages", "files"), panels, strict=True):
+            assert f'id="add_id_{field}"' in panel
+        assert "js/admin-sortedm2m.js" in html
+
+
 class TestEquipmentViews:
     """Integration tests for equipment app views."""
 

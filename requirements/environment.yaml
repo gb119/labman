@@ -11,7 +11,6 @@ dependencies:
   - ipython
   - django-mathfilters
   - django-import-export=4.3.7
-  - django-suit=2.0beta4
   - django-tinymce
   - tablib
   - djangorestframework
@@ -120,5 +119,6 @@ dependencies:
   - xlsxwriter
   - django-mptt
   - pip:
+      - django-jazzmin==4.4.0
       - django-htmx-views==0.1.0
 prefix: /usr/lib/miniconda3/envs/django

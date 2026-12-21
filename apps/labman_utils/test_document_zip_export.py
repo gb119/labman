@@ -5,9 +5,9 @@ from io import BytesIO
 from zipfile import ZipFile
 
 # Django imports
-from django.contrib import admin
+from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import RequestFactory
+from django.urls import reverse
 
 # external imports
 import pytest
@@ -16,21 +16,27 @@ from labman_utils.models import Document, DocumentCategory
 
 
 @pytest.mark.django_db
-def test_zip_action_and_resource_export_form_a_round_trip_pair(tmp_path, settings):
+def test_zip_action_and_resource_export_form_a_round_trip_pair(client, superuser, tmp_path, settings):
     """The ZIP uses category paths while the spreadsheet exports the matching basename."""
     settings.MEDIA_ROOT = tmp_path
-    root = DocumentCategory.objects.get(parent=None, document_type="manual")
+    root = DocumentCategory.objects.create(name="ZIP export manuals", document_type="manual")
     lasers = DocumentCategory.objects.create(name="Lasers", parent=root, document_type="manual")
     document = Document.objects.create(
         title="Laser manual",
         category=lasers,
         saved_file=SimpleUploadedFile("source.pdf", b"manual contents"),
     )
-    model_admin = admin.site._registry[Document]
-
-    response = model_admin.download_documents_zip(RequestFactory().post("/"), Document.objects.filter(pk=document.pk))
+    client.force_login(superuser)
+    response = client.post(
+        reverse("admin:labman_utils_document_changelist"),
+        {
+            "action": "download_documents_zip",
+            "index": "0",
+            "_selected_action": document.pk,
+        },
+    )
+    assert response.status_code == 200
     archive_contents = b"".join(response.streaming_content)
-    response.close()
 
     expected_path = f"{root.name}/Lasers/laser-manual.pdf"
     exported_row = DocumentResource().export(Document.objects.filter(pk=document.pk)).dict[0]
@@ -41,19 +47,23 @@ def test_zip_action_and_resource_export_form_a_round_trip_pair(tmp_path, setting
 
 
 @pytest.mark.django_db
-def test_zip_action_warns_and_omits_missing_files(monkeypatch, settings, tmp_path):
+def test_zip_action_warns_and_omits_missing_files(client, superuser, settings, tmp_path):
     """A missing physical file does not prevent other selected files downloading."""
     settings.MEDIA_ROOT = tmp_path
-    category = DocumentCategory.objects.get(parent=None, document_type="manual")
+    category = DocumentCategory.objects.create(name="ZIP export manuals", document_type="manual")
     missing = Document.objects.create(title="Missing manual", category=category, saved_file="missing.pdf")
-    model_admin = admin.site._registry[Document]
-    messages = []
-    monkeypatch.setattr(model_admin, "message_user", lambda request, message, **kwargs: messages.append(message))
-
-    response = model_admin.download_documents_zip(RequestFactory().post("/"), Document.objects.filter(pk=missing.pk))
+    client.force_login(superuser)
+    response = client.post(
+        reverse("admin:labman_utils_document_changelist"),
+        {
+            "action": "download_documents_zip",
+            "index": "0",
+            "_selected_action": missing.pk,
+        },
+    )
+    assert response.status_code == 200
     archive_contents = b"".join(response.streaming_content)
-    response.close()
 
     with ZipFile(BytesIO(archive_contents)) as archive:
         assert archive.namelist() == []
-    assert "Missing manual" in messages[0]
+    assert any("Missing manual" in message.message for message in get_messages(response.wsgi_request))

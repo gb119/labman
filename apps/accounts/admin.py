@@ -25,6 +25,7 @@ from django.utils.translation import gettext_lazy as _
 
 # external imports
 from import_export.admin import ImportExportMixin, ImportExportModelAdmin
+from labman_utils.admin_mixins import RESOURCE_FIELDS, SortedResourceAdminMixin
 from photologue.models import Photo
 
 # app imports
@@ -120,7 +121,7 @@ site.unregister(Group)
 
 
 @register(Role)
-class RoleAdmin(ImportExportModelAdmin):
+class RoleAdmin(SortedResourceAdminMixin, ImportExportModelAdmin):
     """Admin interface configuration for Role objects.
 
             Provides list display, filtering, searching, and import/export functionality
@@ -131,7 +132,7 @@ class RoleAdmin(ImportExportModelAdmin):
         list_display (tuple):
             Fields displayed in the admin list view.
         list_filter (tuple):
-            Fields available for filtering in the admin sidebar.
+            Fields available above the result table.
         search_fields (tuple):
             Fields that can be searched in the admin search box.
 
@@ -144,6 +145,10 @@ class RoleAdmin(ImportExportModelAdmin):
 
     """
 
+    fieldsets = (
+        (_("Details"), {"fields": ("name", "description", "level", "css")}),
+        (_("Resources"), {"fields": RESOURCE_FIELDS}),
+    )
     list_display = ("name", "level")
     list_filter = list_display
     search_fields = list_filter
@@ -195,9 +200,7 @@ class ResearchGroupAdmin(ImportExportModelAdmin):
         list_display (tuple):
             Fields displayed in the admin list view.
         list_filter (tuple):
-            Fields available for filtering in the admin sidebar.
-        suit_list_filter_horizontal (tuple):
-            Fields displayed as horizontal filters in Django Suit theme.
+            Fields available above the result table.
         search_fields (tuple):
             Fields that can be searched in the admin search box.
 
@@ -212,7 +215,6 @@ class ResearchGroupAdmin(ImportExportModelAdmin):
 
     list_display = ("name", "code")
     list_filter = list_display
-    suit_list_filter_horizontal = list_filter
     search_fields = list_filter
 
     def get_export_resource_class(self):
@@ -301,7 +303,7 @@ except sites.NotRegistered:
 
 
 @register(Account)
-class AccountrAdmin(ImportExportMixin, UserAdmin):
+class AccountrAdmin(SortedResourceAdminMixin, ImportExportMixin, UserAdmin):
     """Admin interface configuration for user Account objects.
 
             Provides comprehensive user account management including personal information,
@@ -311,16 +313,14 @@ class AccountrAdmin(ImportExportMixin, UserAdmin):
     Attributes:
         form (Form):
             Custom form class used for account editing.
-        suit_form_tabs (tuple):
-            Tab definitions for Django Suit theme organisation.
         fieldsets (tuple):
             Field groupings and layout for the account edit form.
+        accordion_fields (tuple):
+            Fields displayed as independently expandable rows.
         list_display (list):
             Fields displayed in the admin list view.
         list_filter (tuple):
-            Fields available for filtering in the admin sidebar.
-        suit_list_filter_horizontal (tuple):
-            Fields displayed as horizontal filters in Django Suit theme.
+            Fields available above the result table.
         search_fields (tuple):
             Fields that can be searched in the admin search box.
         inlines (list):
@@ -336,30 +336,24 @@ class AccountrAdmin(ImportExportMixin, UserAdmin):
     """
 
     form = UserAdminForm
-    suit_form_tabs = (
-        ("personal", "Personal"),
-        ("perms", "Permissions"),
-        ("dates", "Dates"),
-        ("userlists", "Userlist Entries"),
-        ("resources", "Resources"),
-    )
+    accordion_fields = ("project", "groups", "user_permissions", "photos", "pages")
     fieldsets = (
         (
-            _("Personal info"),
+            _("Personal"),
             {
-                "classes": ("suit-tab", "suit-tab-personal"),
                 "fields": [
                     ("username", "number"),
                     ("title", "first_name", "last_name"),
-                    ("email", "research_group", "manager"),
-                    ("project",),
+                    ("email", "research_group"),
+                    "manager",
+                    ("last_login", "date_joined"),
+                    "project",
                 ],
             },
         ),
         (
             _("Permissions"),
             {
-                "classes": ("suit-tab", "suit-tab-perms"),
                 "fields": (
                     ("is_active", "is_staff", "is_superuser"),
                     "groups",
@@ -368,16 +362,8 @@ class AccountrAdmin(ImportExportMixin, UserAdmin):
             },
         ),
         (
-            _("Important dates"),
-            {
-                "classes": ("suit-tab", "suit-tab-dates"),
-                "fields": (("last_login", "date_joined"),),
-            },
-        ),
-        (
             _("Resources"),
             {
-                "classes": ("suit-tab", "suit-tab-resources"),
                 "fields": ("photos", "pages"),
             },
         ),
@@ -399,7 +385,6 @@ class AccountrAdmin(ImportExportMixin, UserAdmin):
         "is_superuser",
         "research_group",
     )
-    suit_list_filter_horizontal = list_filter
     search_fields = (
         "username",
         "first_name",

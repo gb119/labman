@@ -31,6 +31,7 @@ from django.urls import path, reverse
 import django_simple_file_handler as dsfh
 from accounts.admin import AccountrAdmin, UserListFilter
 from import_export.admin import ImportExportModelAdmin
+from labman_utils.admin_mixins import RESOURCE_FIELDS, SortedResourceAdminMixin
 from labman_utils.document_archives import document_archive_path
 from labman_utils.document_bulk_upload import (
     DocumentBulkUploader,
@@ -242,8 +243,6 @@ class UserListInlineAdmin(TabularInline):
     Attributes:
         model (Model):
             The UserListEntry model class.
-        suit_classes (str):
-            CSS classes for Django Suit theme styling and tab organisation.
         extra (int):
             Number of empty forms to display for adding new entries.
 
@@ -257,7 +256,7 @@ class UserListInlineAdmin(TabularInline):
     """
 
     model = UserListEntry
-    suit_classes = "suit-tab suit-tab-userlists"
+    verbose_name_plural = "Userlist"
     extra = 0
 
 
@@ -271,8 +270,6 @@ class DocumentSignOffInlineAdmin(TabularInline):
     Attributes:
         model (Model):
             The DocumentSignOff model class.
-        suit_classes (str):
-            CSS classes for Django Suit theme styling and tab organisation.
         extra (int):
             Number of empty forms to display for adding new entries.
 
@@ -286,7 +283,7 @@ class DocumentSignOffInlineAdmin(TabularInline):
     """
 
     model = DocumentSignOff
-    suit_classes = "suit-tab suit-tab-signoffs"
+    verbose_name_plural = "Sign-Offs"
     extra = 0
 
 
@@ -300,8 +297,6 @@ class ChargingRateInlineAdmin(TabularInline):
     Attributes:
         model (Model):
             The ChargingRate model class.
-        suit_classes (str):
-            CSS classes for Django Suit theme styling and tab organisation.
         extra (int):
             Number of empty forms to display for adding new entries.
 
@@ -315,7 +310,7 @@ class ChargingRateInlineAdmin(TabularInline):
     """
 
     model = ChargingRate
-    suit_classes = "suit-tab suit-tab-chargingrates"
+    verbose_name_plural = "Charging Rates"
     extra = 1
 
 
@@ -331,9 +326,7 @@ class DocumentSignOffAdmin(ImportExportModelAdmin):
         list_display (tuple):
             Fields displayed in the admin list view.
         list_filter (tuple):
-            Fields and custom filters available in the admin sidebar.
-        suit_list_filter_horizontal (tuple):
-            Fields displayed as horizontal filters in Django Suit theme.
+            Fields and custom filters available above the result table.
         search_fields (list):
             Fields that can be searched in the admin search box.
 
@@ -348,7 +341,6 @@ class DocumentSignOffAdmin(ImportExportModelAdmin):
 
     list_display = ("user", "document", "version", "created")
     list_filter = (UserListFilter, "document", "version", "created")
-    suit_list_filter_horizontal = ("user", "document", "version", "created")
     search_fields = ["document__title", "user__last_name", "user__first_name", "username"]
 
     def get_export_resource_class(self):
@@ -401,16 +393,12 @@ class DocumentAdmin(ImportExportModelAdmin):
             Fields that can be searched in the admin search box.
         readonly_fields (list):
             Fields that cannot be edited in the admin interface.
-        suit_form_tabs (tuple):
-            Tab definitions for Django Suit theme organisation.
         fieldsets (list):
             Field groupings and layout for the document edit form.
         list_display (list):
             Fields displayed in the admin list view.
         list_filter (list):
-            Fields available for filtering in the admin sidebar.
-        suit_list_filter_horizontal (tuple):
-            Fields displayed as horizontal filters in Django Suit theme.
+            Fields available above the result table.
         ordering (list):
             Default ordering for the document list view.
         inlines (list):
@@ -436,13 +424,11 @@ class DocumentAdmin(ImportExportModelAdmin):
         "created",
         "updated",
     ]
-    suit_form_tabs = (("basic", "Details"), ("dates", "Dates"), ("signoffs", "Sign-Offs"))
 
     fieldsets = [
         (
-            None,
+            "Details",
             {
-                "classes": ("suit-tab", "suit-tab-basic"),
                 "fields": [
                     "title",
                     ("category", "version"),
@@ -452,9 +438,8 @@ class DocumentAdmin(ImportExportModelAdmin):
             },
         ),
         (
-            "Date and time information",
+            "Dates",
             {
-                "classes": ("suit-tab", "suit-tab-dates"),
                 "fields": [
                     "created",
                     "updated",
@@ -478,7 +463,6 @@ class DocumentAdmin(ImportExportModelAdmin):
         "created",
         "updated",
     ]
-    suit_list_filter_horizontal = list_filter
 
     ordering = [
         "category__tree_id",
@@ -586,7 +570,10 @@ class DocumentAdmin(ImportExportModelAdmin):
 
     def get_search_results(self, request, queryset, search_term):
         """Include documents below categories whose ancestor name matches the search."""
-        queryset, use_distinct = super().get_search_results(request, queryset, search_term)
+        search_results, use_distinct = super().get_search_results(request, queryset, search_term)
+        if not search_term.strip():
+            return search_results, use_distinct
+
         descendants = Q()
         for category in DocumentCategory.objects.filter(name__icontains=search_term):
             descendants |= Q(
@@ -595,8 +582,8 @@ class DocumentAdmin(ImportExportModelAdmin):
                 category__lft__lte=category.rght,
             )
         if descendants:
-            queryset |= self.model.objects.filter(descendants)
-        return queryset, use_distinct
+            search_results |= queryset.filter(descendants)
+        return search_results, use_distinct
 
     def get_export_resource_class(self):
         """Return the import-export resource class for data export.
@@ -634,7 +621,7 @@ class DocumentAdmin(ImportExportModelAdmin):
 
 
 @register(Location)
-class LocationAdmin(ImportExportModelAdmin):
+class LocationAdmin(SortedResourceAdminMixin, ImportExportModelAdmin):
     """Admin interface configuration for Location objects.
 
             Manages hierarchical laboratory locations such as buildings, rooms, and
@@ -645,9 +632,7 @@ class LocationAdmin(ImportExportModelAdmin):
         list_display (list):
             Fields displayed in the admin list view.
         list_filter (list):
-            Fields and custom filters available in the admin sidebar.
-        suit_list_filter_horizontal (list):
-            Fields displayed as horizontal filters in Django Suit theme.
+            Fields and custom filters available above the result table.
         search_fields (tuple):
             Fields that can be searched in the admin search box.
         ordering (list):
@@ -664,13 +649,16 @@ class LocationAdmin(ImportExportModelAdmin):
 
     list_display = ["name", "parent"]
     list_filter = ["name", LocationListFilter]
-    suit_list_filter_horizontal = ["name", "parent"]
     search_fields = (
         "name",
         "description",
         "parent__name",
     )
     ordering = ["tree_id", "lft"]
+    fieldsets = (
+        ("Details", {"fields": ("name", "description", "parent")}),
+        ("Resources", {"fields": RESOURCE_FIELDS}),
+    )
 
     def get_export_resource_class(self):
         """Return the import-export resource class for data export.
@@ -719,9 +707,7 @@ class ShiftAdmin(ImportExportModelAdmin):
         list_display (list):
             Fields displayed in the admin list view.
         list_filter (list):
-            Fields available for filtering in the admin sidebar.
-        suit_list_filter_horizontal (list):
-            Fields displayed as horizontal filters in Django Suit theme.
+            Fields available above the result table.
         search_fields (list):
             Fields that can be searched in the admin search box.
 
@@ -736,7 +722,6 @@ class ShiftAdmin(ImportExportModelAdmin):
 
     list_display = ["name", "start_time", "end_time", "weighting"]
     list_filter = list_display
-    suit_list_filter_horizontal = list_display
     search_fields = ["name", "description"]
 
     def get_export_resource_class(self):
@@ -775,7 +760,7 @@ class ShiftAdmin(ImportExportModelAdmin):
 
 
 @register(Equipment)
-class EquipmentAdmin(ImportExportModelAdmin):
+class EquipmentAdmin(SortedResourceAdminMixin, ImportExportModelAdmin):
     """Admin interface configuration for Equipment objects.
 
             Manages laboratory equipment including details, location, ownership, booking
@@ -786,17 +771,15 @@ class EquipmentAdmin(ImportExportModelAdmin):
         list_display (list):
             Fields displayed in the admin list view.
         list_filter (list):
-            Fields and custom filters available in the admin sidebar.
+            Fields and custom filters available above the result table.
         list_editable (list):
             Fields that can be edited directly in the list view.
-        suit_list_filter_horizontal (list):
-            Fields displayed as horizontal filters in Django Suit theme.
         search_fields (tuple):
             Fields that can be searched in the admin search box.
-        suit_form_tabs (tuple):
-            Tab definitions for Django Suit theme organisation.
         fieldsets (tuple):
             Field groupings and layout for the equipment edit form.
+        accordion_fields (tuple):
+            Resources displayed as independently expandable rows.
         inlines (list):
             Inline admin classes to display related objects.
 
@@ -812,7 +795,6 @@ class EquipmentAdmin(ImportExportModelAdmin):
     list_display = ["name", "category", "location", "owner", "offline"]
     list_filter = ["name", "category", LocationListFilter, "owner", "offline"]
     list_editable = ["category", "offline"]
-    suit_list_filter_horizontal = ["name", "category", "location", "owner", "offline"]
 
     search_fields = (
         "name",
@@ -821,19 +803,10 @@ class EquipmentAdmin(ImportExportModelAdmin):
         "owner__first_name",
         "owner__last_name",
     )
-    suit_form_tabs = (
-        ("basic", "Details"),
-        ("resources", "Resources"),
-        ("userlists", "Userlist"),
-        ("shifts", "Shifts"),
-        ("policies", "Booking Policies"),
-        ("chargingrates", "Charging Rates"),
-    )
     fieldsets = (
         (
             "Details",
             {
-                "classes": ("suit-tab", "suit-tab-basic"),
                 "fields": [
                     ("name", "offline"),
                     ("category", "location"),
@@ -843,30 +816,21 @@ class EquipmentAdmin(ImportExportModelAdmin):
             },
         ),
         (
-            "Files and Images",
+            "Resources",
+            {"fields": RESOURCE_FIELDS},
+        ),
+        (
+            "Shifts",
             {
-                "classes": ("suit-tab", "suit-tab-resources"),
-                "fields": [
-                    "photos",
-                    "files",
-                    "pages",
-                ],
+                "fields": ["shifts"],
             },
         ),
         (
             "Booking Policies",
             {
-                "classes": ("suit-tab", "suit-tab-policies"),
                 "fields": [
                     "policies",
                 ],
-            },
-        ),
-        (
-            "Shifts",
-            {
-                "classes": ("suit-tab", "suit-tab-shifts"),
-                "fields": ["shifts"],
             },
         ),
     )
@@ -919,11 +883,9 @@ class UserListAdmin(ImportExportModelAdmin):
         list_display (list):
             Fields displayed in the admin list view.
         list_filter (list):
-            Fields and custom filters available in the admin sidebar.
+            Fields and custom filters available above the result table.
         list_editable (list):
             Fields that can be edited directly in the list view.
-        suit_list_filter_horizontal (list):
-            Fields displayed as horizontal filters in Django Suit theme.
         search_fields (tuple):
             Fields that can be searched in the admin search box.
 
@@ -939,7 +901,6 @@ class UserListAdmin(ImportExportModelAdmin):
     list_display = ["user", "equipment", "role", "hold", "admin_hold"]
     list_filter = [UserListFilter, EquipmentListFilter, "role", "hold", "admin_hold"]
     list_editable = ["role", "admin_hold"]
-    suit_list_filter_horizontal = ["user", "equipment", "role", "hold", "admin_hold"]
     search_fields = (
         "user__first_name",
         "user__last_name",
@@ -996,11 +957,9 @@ class ChargingRateAdmin(ImportExportModelAdmin):
         list_display (list):
             Fields displayed in the admin list view.
         list_filter (list):
-            Fields available for filtering in the admin sidebar.
+            Fields available above the result table.
         list_editable (list):
             Fields that can be edited directly in the list view.
-        suit_list_filter_horizontal (list):
-            Fields displayed as horizontal filters in Django Suit theme.
         search_fields (list):
             Fields that can be searched in the admin search box.
 
@@ -1016,7 +975,6 @@ class ChargingRateAdmin(ImportExportModelAdmin):
     list_display = ["equipment", "cost_rate", "charge_rate", "dates", "comment"]
     list_filter = list_display
     list_editable = ["charge_rate"]
-    suit_list_filter_horizontal = list_display
     search_fields = ["equipment__name", "cost_rate_name", "comment"]
 
     def get_export_resource_class(self):

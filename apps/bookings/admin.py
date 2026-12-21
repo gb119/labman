@@ -28,7 +28,6 @@ class BookingtEntryAdmin(ImportExportModelAdmin):
     list_display = ("user", "equipment", "cost_centre", "shifts", "slot_display", "charge", "comment")
     list_filter = ("user", "equipment", "cost_centre", "shifts")
     list_editable = ["shifts", "charge", "comment"]
-    suit_list_filter_horizontal = list_filter
     search_fields = (
         "user__first_name",
         "user__last_name",
@@ -120,6 +119,23 @@ class BookingPolicyAdmin(ImportExportModelAdmin):
         "for_role__name",
         "for_role__description",
         "equipment__name",
+    )
+    fieldsets = (
+        ("Details", {"fields": ("name", "description", "for_role", "booker_role", "use_shifts")}),
+        (
+            "Days and Times",
+            {
+                "fields": (
+                    *BookingPolicy.weekdays,
+                    "start_time",
+                    "end_time",
+                    "quantisation",
+                    "immutable",
+                    "max_forward",
+                    "quota",
+                ),
+            },
+        ),
     )
 
     def get_export_resource_class(self):

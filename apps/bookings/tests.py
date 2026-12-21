@@ -78,6 +78,30 @@ class TestBookingPolicy:
         """use_shifts defaults to True."""
         assert booking_policy.use_shifts is True
 
+    @pytest.mark.django_db
+    def test_admin_groups_policy_fields_into_tabs(self, client_superuser, booking_policy):
+        """Display the complete policy form across the two tabs on add and edit."""
+        for url in (
+            reverse("admin:bookings_bookingpolicy_add"),
+            reverse("admin:bookings_bookingpolicy_change", args=[booking_policy.pk]),
+        ):
+            response = client_superuser.get(url)
+
+            assert response.status_code == 200
+            details, days_and_times = response.context["adminform"]
+            assert details.fields == ("name", "description", "for_role", "booker_role", "use_shifts")
+            assert days_and_times.fields == (
+                *booking_policy.weekdays,
+                "start_time",
+                "end_time",
+                "quantisation",
+                "immutable",
+                "max_forward",
+                "quota",
+            )
+            assert b'id="details-tab"' in response.content
+            assert b'id="days-and-times-tab"' in response.content
+
 
 class TestBookingExceptions:
     """Tests for the booking exception class hierarchy."""

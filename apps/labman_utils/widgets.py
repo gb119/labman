@@ -9,10 +9,9 @@ through web application firewalls that might otherwise block legitimate content.
 # Django imports
 from django import forms
 from django.contrib.admin import widgets as admin_widgets
-from django.urls import reverse
+from django.forms.widgets import Script
 
 # external imports
-import tinymce.settings
 from tinymce.widgets import TinyMCE
 
 
@@ -38,38 +37,22 @@ class ObfuscatedTinyMCE(TinyMCE):
         attrs["class"] = css_class
         super().__init__(content_language=content_language, attrs=attrs, mce_attrs=mce_attrs)
 
-    @TinyMCE.media.getter
+    @property
     def media(self):
-        """Perform the media operation.
+        """Load TinyMCE's packaged media and the form's submit handler.
 
         Returns:
-            (object):
-                The result of the operation.
+            (forms.Media):
+                The editor and form scripts.
 
         Examples:
-            Inspect the public interface in an interactive session::
+            Get the media to render alongside the widget::
 
-                >>> callable(ObfuscatedTinyMCE.media)
+                >>> isinstance(ObfuscatedTinyMCE().media, forms.Media)
                 True
 
         """
-        css = None
-        if tinymce.settings.USE_COMPRESSOR:
-            js = [reverse("tinymce-compressor")]
-        else:
-            js = [tinymce.settings.JS_URL]
-        js += ["/static/js/obfuscatre_htmlfield.js"]
-        if tinymce.settings.USE_FILEBROWSER:
-            js.append(reverse("tinymce-filebrowser"))
-        if tinymce.settings.USE_EXTRA_MEDIA:
-            if "js" in tinymce.settings.USE_EXTRA_MEDIA:
-                js += tinymce.settings.USE_EXTRA_MEDIA["js"]
-
-            if "css" in tinymce.settings.USE_EXTRA_MEDIA:
-                css = tinymce.settings.USE_EXTRA_MEDIA["css"]
-        js.append("django_tinymce/init_tinymce.js")
-
-        return forms.Media(css=css, js=js)
+        return super().media + forms.Media(js=[Script("js/obfuscatre_htmlfield.js", defer=True)])
 
 
 class AdminObfuscatedTinyMCE(ObfuscatedTinyMCE, admin_widgets.AdminTextareaWidget):

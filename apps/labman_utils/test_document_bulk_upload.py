@@ -165,8 +165,30 @@ def test_document_admin_changelist_links_to_bulk_upload(client, superuser):
     response = client.get(reverse("admin:labman_utils_document_changelist"))
 
     assert response.status_code == 200
-    assert reverse("admin:labman_utils_document_bulk_upload") in response.content.decode()
-    assert b"Bulk upload documents" in response.content
-    assert b"css/admin-overrides.css" in response.content
-    assert b"labman_utils/css/document_admin.css" in response.content
-    assert response.content.decode().count(reverse("admin:labman_utils_document_add")) == 1
+    html = response.content.decode()
+    assert "Bulk upload documents" in html
+    toolbar = html[html.index('id="change-list-filters"') : html.index('id="changelist-form"')]
+    assert 'id="changelist-search"' in toolbar
+    assert reverse("admin:labman_utils_document_bulk_upload") in toolbar
+    assert reverse("admin:labman_utils_document_import") in toolbar
+    assert reverse("admin:labman_utils_document_export") in toolbar
+    assert toolbar.count(reverse("admin:labman_utils_document_add")) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("search_term", ["", "Admin filters root"])
+def test_document_admin_filters_apply_to_category_search(client, superuser, search_term):
+    """Category search matches respect the active changelist filters."""
+    root = DocumentCategory.objects.create(name="Admin filters root", document_type="manual")
+    child = DocumentCategory.objects.create(name="Admin filters child", parent=root, document_type="manual")
+    matching = Document.objects.create(title="Matching document", category=child, saved_file="")
+    Document.objects.create(title="Excluded document", category=child, saved_file="")
+    client.force_login(superuser)
+
+    response = client.get(
+        reverse("admin:labman_utils_document_changelist"),
+        {"title": matching.title, "q": search_term},
+    )
+
+    assert response.status_code == 200
+    assert list(response.context["cl"].result_list) == [matching]

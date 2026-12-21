@@ -7,8 +7,8 @@
 Django>=5.2,<6
 psycopg2-binary>=2.9
 
-# Django admin theme (v2 required for DjangoSuitConfig)
-git+https://github.com/darklow/django-suit.git@v2#egg=django-suit
+# Django admin theme
+django-jazzmin==4.4.0
 
 # Core Django extensions used by the project
 django-ajax-selects

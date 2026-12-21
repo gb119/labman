@@ -7,10 +7,10 @@ dependencies:
   - python=3.13
   - django
   - mamba
+  - pip
   - ipython
   - django-mathfilters
   - django-import-export
-  - django-suit
   - django-tinymce
   - tablib
   - djangorestframework
@@ -49,4 +49,6 @@ dependencies:
   - nh3
   - django-easy-pdf3
   - pygraphviz
+  - pip:
+      - django-jazzmin==4.4.0
 prefix: /usr/lib/miniconda3/envs/django

@@ -69,6 +69,110 @@ class TestCostCentre:
         assert CostCentre.objects.filter(name="Test Project").exists()
 
     @pytest.mark.django_db
+    def test_admin_tabs_keep_resource_fields_editable(self, client_superuser, cost_centre, equipment):
+        """Show the resource panels and save equipment and location selections."""
+        change_url = reverse("admin:costings_costcentre_change", args=[cost_centre.pk])
+        for url in (reverse("admin:costings_costcentre_add"), change_url):
+            response = client_superuser.get(url)
+
+            assert response.status_code == 200
+            details, resources = response.context["adminform"]
+            assert details.fields == ("name", "description", "short_name", "account_code", "rate", "contact", "parent")
+            assert resources.fields == ("equipment", "locations", "people")
+            html = response.content.decode()
+            assert 'id="details-tab"' in html and 'id="resources-tab"' in html
+            panels = html.split('<details class="field-accordion border rounded mb-3">')[1:]
+            assert len(panels) == 3
+            for panel, field in zip(panels[:2], ("equipment", "locations"), strict=True):
+                assert f'id="add_id_{field}"' in panel.split("</details>", 1)[0]
+            assert 'id="id_people"' in panels[2].split("</details>", 1)[0]
+            assert "js/admin-sortedm2m.js" in html
+
+        response = client_superuser.post(
+            change_url,
+            {
+                "name": cost_centre.name,
+                "description": "Cost centre resources",
+                "short_name": cost_centre.short_name,
+                "account_code": cost_centre.account_code,
+                "rate": cost_centre.rate_id,
+                "contact": cost_centre.contact_id,
+                "equipment": str(equipment.pk),
+                "locations": str(equipment.location_id),
+                "_continue": "Save and continue editing",
+            },
+        )
+
+        assert response.status_code == 302
+        assert list(cost_centre.equipment.all()) == [equipment]
+        assert list(cost_centre.locations.all()) == [equipment.location]
+
+    @pytest.mark.django_db
+    def test_admin_saves_people_without_reordering_projects(self, client_superuser, cost_centre, regular_user):
+        """Use the reverse project relation for additions, removals and new cost centres."""
+        # external imports
+        from accounts.models import Account
+        from costings.models import CostCentre
+
+        primary = CostCentre.objects.create(name="Primary project", short_name="PRIMARY", account_code="ACC101")
+        added = Account.objects.create_user(username="resource-person-added")
+        removed = Account.objects.create_user(username="resource-person-removed")
+        regular_user.project.set([primary, cost_centre])
+        removed.project.set([primary, cost_centre])
+        added.project.add(primary)
+        change_url = reverse("admin:costings_costcentre_change", args=[cost_centre.pk])
+
+        response = client_superuser.get(change_url)
+
+        assert response.status_code == 200
+        assert set(response.context["adminform"].form["people"].value()) == {regular_user.pk, removed.pk}
+        data = {
+            "name": cost_centre.name,
+            "description": "Cost centre people",
+            "short_name": cost_centre.short_name,
+            "account_code": cost_centre.account_code,
+            "people": [regular_user.pk, added.pk],
+            "_continue": "Save and continue editing",
+        }
+
+        response = client_superuser.post(change_url, data)
+
+        assert response.status_code == 302
+        assert set(cost_centre.accounts.all()) == {regular_user, added}
+        assert list(regular_user.project.all()) == [primary, cost_centre]
+        assert list(added.project.all()) == [primary, cost_centre]
+        assert list(removed.project.all()) == [primary]
+
+        response = client_superuser.post(
+            reverse("admin:costings_costcentre_add"),
+            {**data, "name": "New centre", "short_name": "NEW", "account_code": "ACC102", "people": [added.pk]},
+        )
+
+        assert response.status_code == 302
+        new_centre = CostCentre.objects.get(name="New centre")
+        assert list(added.project.all()) == [primary, cost_centre, new_centre]
+
+    @pytest.mark.django_db
+    def test_admin_cost_centre_view_shows_linked_people(self, client, cost_centre, regular_user):
+        """Staff with view permission can see the current people on a cost centre."""
+        # Django imports
+        from django.contrib.auth.models import Permission
+
+        regular_user.is_staff = True
+        regular_user.save(update_fields=["is_staff"])
+        regular_user.user_permissions.add(
+            Permission.objects.get(content_type__app_label="costings", codename="view_costcentre")
+        )
+        regular_user.project.add(cost_centre)
+        client.force_login(regular_user)
+
+        response = client.get(reverse("admin:costings_costcentre_change", args=[cost_centre.pk]))
+
+        assert response.status_code == 200
+        resources = response.content.decode().split('id="resources-tab"', 1)[1]
+        assert f'<div class="readonly">{regular_user}</div>' in resources
+
+    @pytest.mark.django_db
     def test_str_representation(self, cost_centre):
         """__str__ returns 'ShortName:Name (AccountCode)'."""
         expected = "TP:Test Project (ACC001)"

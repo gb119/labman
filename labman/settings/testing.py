@@ -12,6 +12,9 @@ import os
 import sys
 from pathlib import Path
 
+# app imports
+from .admin_theme import JAZZMIN_SETTINGS
+
 # ##### PATH CONFIGURATION ################################
 
 DJANGO_ROOT_PATH = Path(__file__).parent.parent
@@ -50,8 +53,8 @@ CUSTOM_APPS = list(APPS.keys())
 DEFAULT_APPS = [
     "django_bootstrap5",
     "django.contrib.postgres",
-    "labman_suit.SuitConfig",
-    "django.contrib.admin",
+    "jazzmin",
+    "labman.admin_config.LabmanAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.flatpages",

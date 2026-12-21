@@ -29,7 +29,7 @@ handler500 = E500View.as_view()
 urlpatterns = [
     # Examples:
     # url(r'^$', 'labman.views.home', name='home'),
-    path("", TemplateView.as_view(template_name="home.html")),
+    path("", TemplateView.as_view(template_name="home.html"), name="home"),
     path(r"isteach/", auth_views.LoginView.as_view(), name="core_login"),
     path(r"scoir/", auth_views.LogoutView.as_view(next_page="/"), name="core_logout"),
     path("tinymce/", include("tinymce.urls")),

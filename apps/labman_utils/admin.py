@@ -24,13 +24,7 @@ from .models import DocumentCategory
 from .resource import DocumentCategoryResource
 from .widgets import AdminObfuscatedTinyMCE
 
-# Monkey-patch sitetree admin for django-suit v2
 
-
-# Register your models here.
-
-
-# And our custom tree item admin model.
 class CustomTreeItemAdmin(TreeItemAdmin):
     """Custom sitetree item admin to add ability to control display groups.
 
@@ -46,13 +40,6 @@ class CustomTreeItemAdmin(TreeItemAdmin):
         (
             "Basic settings",
             {
-                "classes": (
-                    "baton-tabs-init",
-                    "baton-tab-fs-basic",
-                    "baton-tab-fs-access",
-                    "baton-tab-fs-display",
-                    "baton-tab-fs-extra",
-                ),
                 "fields": (
                     "parent",
                     "title",
@@ -63,7 +50,6 @@ class CustomTreeItemAdmin(TreeItemAdmin):
         (
             "Access settings",
             {
-                "classes": ("tab-fs-access",),
                 "fields": (
                     "access_loggedin",
                     "access_guest",
@@ -78,11 +64,11 @@ class CustomTreeItemAdmin(TreeItemAdmin):
         ),
         (
             "Display settings",
-            {"classes": ("tab-fs-display",), "fields": ("hidden", "inmenu", "inbreadcrumbs", "insitetree")},
+            {"fields": ("hidden", "inmenu", "inbreadcrumbs", "insitetree")},
         ),
         (
             "Additional settings",
-            {"classes": ("tab-fs-extra",), "fields": ("hint", "description", "alias", "urlaspattern")},
+            {"fields": ("hint", "description", "alias", "urlaspattern")},
         ),
     )
 
@@ -145,19 +131,12 @@ class TinyMCEFlatPageAdmin(FlatPageAdmin):
     """
 
     list_display = ["url", "title", "enable_comments"]
-    list_filters = ["url", "title", "enable_comments"]
-    suit_list_filter_horizontal = ["url", "title", "enable_comments"]
-    suit_form_tabs = (
-        ("basic", "Basic"),
-        ("advanced", "Advanced"),
-    )
 
     fieldsets = (
-        ("Basic Details", {"classes": ("suit-tab", "suit-tab-basic"), "fields": ("url", "title", "content")}),
+        ("Basic", {"fields": ("url", "title", "content")}),
         (
-            "Advanced options",
+            "Advanced",
             {
-                "classes": ("suit-tab", "suit-tab-advanced"),
                 "fields": ("registration_required", "template_name", "sites"),
             },
         ),

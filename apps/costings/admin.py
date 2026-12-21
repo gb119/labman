@@ -7,12 +7,16 @@ import/export functionality for data management and reporting.
 """
 
 # Django imports
-from django.contrib.admin import register
+from django.contrib.admin import display, register
+from django.utils.translation import gettext_lazy as _
 
 # external imports
+from accounts.models import Account
 from import_export.admin import ImportExportModelAdmin
+from labman_utils.admin_mixins import SortedResourceAdminMixin
 
 # app imports
+from .forms import CostCentreAdminForm
 from .models import CostCentre, CostRate
 from .resource import CostCentreResource, CostRateResource
 
@@ -84,7 +88,7 @@ class CosRateAdmin(ImportExportModelAdmin):
 
 
 @register(CostCentre)
-class CostCentreAdmin(ImportExportModelAdmin):
+class CostCentreAdmin(SortedResourceAdminMixin, ImportExportModelAdmin):
     """Admin interface configuration for CostCentre objects.
 
             Manages cost centre codes used for financial tracking and reporting of
@@ -111,6 +115,61 @@ class CostCentreAdmin(ImportExportModelAdmin):
     list_display = ("short_name", "name", "parent")
     list_filter = ("short_name", "name")
     search_fields = ("short_name", "name", "description", "parent__name")
+    form = CostCentreAdminForm
+    accordion_fields = ("equipment", "locations", "people")
+    fieldsets = (
+        ("Details", {"fields": ("name", "description", "short_name", "account_code", "rate", "contact", "parent")}),
+        ("Resources", {"fields": accordion_fields}),
+    )
+
+    @display(description=_("People"))
+    def people(self, obj):
+        """List the linked people on the read-only cost centre form.
+
+        Args:
+            obj (CostCentre):
+                The cost centre being viewed.
+
+        Returns:
+            (str):
+                The display names of the linked accounts.
+
+        Examples:
+            Django calls this method to render the People field for staff
+            who can view the cost centre.
+        """
+        return ", ".join(map(str, obj.accounts.all())) or self.get_empty_value_display()
+
+    def save_related(self, request, form, formsets, change):
+        """Save changed memberships while preserving each person's project order.
+
+        Args:
+            request (HttpRequest):
+                The current admin request.
+            form (CostCentreAdminForm):
+                The validated form for the saved cost centre.
+            formsets (list):
+                The related inline formsets.
+            change (bool):
+                Whether the cost centre already existed.
+
+        Examples:
+            Django calls this hook after saving the cost centre and before
+            returning the result of the add or change request.
+        """
+        super().save_related(request, form, formsets, change)
+        if "people" not in form.changed_data:
+            return
+
+        centre = form.instance
+        selected_ids = {account.pk for account in form.cleaned_data["people"]}
+        current_ids = set(centre.accounts.values_list("pk", flat=True))
+        accounts = Account.objects.select_for_update().filter(pk__in=selected_ids ^ current_ids).order_by("pk")
+        for account in accounts:
+            if account.pk in selected_ids:
+                account.project.add(centre)
+            else:
+                account.project.remove(centre)
 
     def get_export_resource_class(self):
         """Return the import-export resource class for data export.
