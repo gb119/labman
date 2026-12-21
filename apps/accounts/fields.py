@@ -3,12 +3,19 @@
 # Python imports
 from functools import cached_property
 
+# Django imports
+from django.db.models.fields.related_descriptors import ManyToManyDescriptor
+
 # external imports
 from sortedm2m.fields import SortedManyToManyDescriptor, SortedManyToManyField
 
 
 class _ProjectDescriptor(SortedManyToManyDescriptor):
     """Read cost centres in the order saved on the account's links."""
+
+    def __init__(self, field):
+        # The sorted descriptor's constructor changed in django-sortedm2m 4.1.
+        ManyToManyDescriptor.__init__(self, field.remote_field)
 
     @cached_property
     def related_manager_cls(self):

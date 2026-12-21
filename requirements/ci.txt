@@ -32,7 +32,7 @@ PyJWT
 djangorestframework
 
 # Import/export
-django-import-export
+django-import-export[xlsx]
 
 # Autocomplete
 django-autocomplete-light

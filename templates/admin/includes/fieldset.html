@@ -1,0 +1,78 @@
+{% comment %}
+Adapted from the Jazzmin 4.4.0 admin fieldset template.
+
+MIT License
+
+Copyright (c) 2020
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+{% endcomment %}
+{% load jazzmin admin_fields %}
+{% if card %}
+    <div class="card mb-3 {{ fieldset.classes|cut:"collapse" }}">
+        {% if fieldset.name %}
+            <div class="card-header"><h3 class="card-title">{{ fieldset.name }}</h3></div>
+        {% endif %}
+        <div class="card-body">
+{% endif %}
+{% if fieldset.description %}<p class="text-body-secondary">{{ fieldset.description }}</p>{% endif %}
+
+{% for line in fieldset %}
+    {% accordion_field line as collapsible_field %}
+    {% if collapsible_field %}
+        <details class="field-accordion border rounded mb-3"{% if collapsible_field.errors %} open{% endif %}>
+            <summary class="px-3 py-2 fw-semibold">
+                {{ collapsible_field.label|capfirst }}
+                {% if collapsible_field.field.required %}<span class="text-red">*</span>{% endif %}
+            </summary>
+    {% endif %}
+    <div class="form-row {% if collapsible_field %}p-3{% else %}mb-3{% endif %}{% if line.fields|length == 1 and line.errors %} errors{% endif %}{% if not line.has_visible_field %} d-none{% endif %}{% for field in line %}{% if field.field.name %} field-{{ field.field.name }}{% endif %}{% endfor %}">
+        <div class="row">
+            {% for field in line %}
+                <label class="{% if collapsible_field %}visually-hidden{% elif not line.fields|length == 1 and forloop.counter != 1 %}col-auto col-form-label{% else %}col-sm-3 col-form-label{% endif %}" for="id_{{ field.field.name }}">
+                    {{ field.field.label|capfirst }}
+                    {% if field.field.field.required %}
+                        <span class="text-red">* </span>
+                    {% endif %}
+                </label>
+                <div class="{% if collapsible_field %} col-12 {% elif not line.fields|length == 1 %} col-auto fieldBox {% else %} col-sm-9 {% endif %}
+                            {% if field.field.name %} field-{{ field.field.name }}{% endif %}
+                            {% if not field.is_readonly and field.errors %} errors{% endif %}
+                            {% if field.field.is_hidden %} d-none {% endif %}
+                            {% if field.is_checkbox %} col-form-label{% endif %}">
+                    {% if field.is_readonly %}
+                        <div class="readonly">{{ field.contents }}</div>
+                    {% else %}
+                        {{ field.field }}
+                    {% endif %}
+                    {% if not field.is_readonly %}{{ field.errors }}{% endif %}
+                    {% if field.field.help_text %}
+                        <div class="help-block">{{ field.field.help_text|safe }}</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% if collapsible_field %}</details>{% endif %}
+{% endfor %}
+
+{% if card %}
+    </div>
+    </div>
+{% endif %}

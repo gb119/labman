@@ -1,0 +1,20 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block submit_buttons_bottom %}
+    {{ block.super }}
+    {% if change %}
+        {% with saved_image=adminform.form.initial.image %}
+            {% if saved_image or not adminform.form.is_bound and original.image %}
+                {% with image=saved_image|default:original.image %}
+                    <figure class="card-body m-0 border-top" id="photo-preview">
+                        <figcaption class="fw-semibold mb-2">{% translate "Current image" %}</figcaption>
+                        <div class="ratio ratio-1x1">
+                            <img src="{{ image.url }}" alt="{{ adminform.form.initial.title|default:original.title }}" class="object-fit-contain rounded" loading="lazy" decoding="async">
+                        </div>
+                    </figure>
+                {% endwith %}
+            {% endif %}
+        {% endwith %}
+    {% endif %}
+{% endblock %}

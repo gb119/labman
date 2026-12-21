@@ -1,0 +1,48 @@
+/* Keep long action names within the action bar on narrow screens. */
+#changelist .actions > label,
+#changelist .actions select:not(.form-select) {
+    max-width: 100%;
+}
+
+.sidebar-brand .brand-link .labman-brand-logo {
+    width: 2.75rem;
+    height: auto;
+    flex-shrink: 0;
+    opacity: 1 !important;
+}
+
+.sidebar-brand .brand-text {
+    font-size: 1.0625rem;
+}
+
+.field-accordion > summary {
+    cursor: pointer;
+}
+
+.field-accordion[open] > summary {
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.change-form .field-accordion .sortedm2m-container {
+    float: none;
+    width: 100%;
+    margin-right: 0;
+}
+
+.field-accordion .sortedm2m-container p.selector-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+}
+
+.field-accordion .sortedm2m-container p.selector-filter input {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+}
+
+.field-accordion ul.sortedm2m,
+.field-accordion ul.sortedm2m li {
+    width: 100%;
+}

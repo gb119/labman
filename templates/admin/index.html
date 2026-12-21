@@ -1,0 +1,140 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+Adapted from the Jazzmin 4.4.0 admin index template.
+
+MIT License
+
+Copyright (c) 2020
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+{% endcomment %}
+{% load i18n jazzmin admin_dashboard %}
+
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+
+{% block content_title %} {% trans 'Dashboard' %} {% endblock %}
+
+{% block breadcrumbs %}
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin:index' %}">{% trans 'Home' %}</a></li>
+        <li class="breadcrumb-item">{% trans 'Dashboard' %}</li>
+    </ol>
+{% endblock %}
+
+
+{% block content %}
+    {% get_side_menu using="app_list" as dashboard_list %}
+    {% dashboard_columns dashboard_list as columns %}
+
+    {% get_dashboard_counts as dashboard_counts %}
+    {% if dashboard_counts %}
+        <div class="col-12">
+            <div class="row">
+                {% for model in dashboard_counts %}
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <div class="info-box">
+                            <span class="info-box-icon text-bg-primary shadow-sm"><i class="{{ model.icon }}" aria-hidden="true"></i></span>
+                            <div class="info-box-content">
+                                <a href="{{ model.url }}" class="info-box-text stretched-link link-body-emphasis">{{ model.name }}</a>
+                                <span class="info-box-number">{{ model.count|floatformat:"g" }}</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="col-lg-9 col-12">
+        <div class="row">
+            {% for column in columns %}
+                <div class="{% if columns|length == 1 %}col-12{% else %}col-md-6 col-sm-12{% endif %}">
+                    {% for group in column %}
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h3 class="card-title">{{ group.name }}</h3>
+                            </div>
+                            <div class="card-body p-0">
+                                <table class="table align-middle">
+                                    <tbody>
+                                        {% include "jazzmin/includes/dashboard_rows.html" with items=group.children %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="col-lg-3 col-12">
+        <div class="card mb-3" id="recent-actions-module">
+            <div class="card-header">
+                <h3 class="card-title">{% trans 'Recent actions' %}</h3>
+            </div>
+            <div class="card-body">
+                {% load log %}
+                {% get_admin_log 6 as admin_log for_user user %}
+                {% if not admin_log %}
+                    <p class="mb-0">{% trans 'None available' %}</p>
+                {% else %}
+                    <div class="timeline timeline-inverse mb-0">
+                        {% for entry in admin_log %}
+                            <div>
+                                {% if entry.is_change %}
+                                    <i class="timeline-icon fas fa-edit text-bg-primary" aria-hidden="true"></i>
+                                {% elif entry.is_deletion %}
+                                    <i class="timeline-icon fas fa-trash text-bg-danger" aria-hidden="true"></i>
+                                {% elif entry.is_addition %}
+                                    <i class="timeline-icon fas fa-plus text-bg-success" aria-hidden="true"></i>
+                                {% endif %}
+                                <div class="timeline-item">
+                                    <span class="time float-none d-block"><i class="fas fa-clock" aria-hidden="true"></i> {% blocktrans with timesince=entry.action_time|timesince %}{{ timesince }} ago{% endblocktrans %}</span>
+                                    <h3 class="timeline-header">
+                                        {% if entry.is_deletion or not entry.get_admin_url %}
+                                            {{ entry.object_repr }}
+                                        {% else %}
+                                            <a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>
+                                        {% endif %}
+                                        {% if entry.content_type %}
+                                            <small class="d-block">{{ entry.content_type.name|capfirst }}</small>
+                                        {% endif %}
+                                    </h3>
+                                    {% if entry.is_change %}
+                                        {% action_message_to_list entry as action_message_list %}
+                                        {% if action_message_list %}
+                                            <div class="timeline-body">
+                                                <ul class="list-unstyled">
+                                                    {% for action_message in action_message_list %}
+                                                        <li>{{ action_message.msg|style_bold_first_word }}</li>
+                                                    {% endfor %}
+                                                </ul>
+                                            </div>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+{% endblock %}
