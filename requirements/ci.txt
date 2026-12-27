@@ -38,7 +38,7 @@ django-import-export[xlsx]
 django-autocomplete-light
 
 # Site tree navigation
-django-sitetree
+django-sitetree>=1.20
 
 # Media and files
 django-photologue

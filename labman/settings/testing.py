@@ -232,6 +232,7 @@ SITETREE_ITEMS_FIELD_ROOT_ID = -1
 SITETREE_CLS = "labman_utils.tree.CustomSiteTree"
 SITETREE_MODEL_TREE = "labman_utils.GroupedTree"
 SITETREE_MODEL_TREE_ITEM = "labman_utils.GroupedTreeItem"
+MIGRATION_MODULES = {"sitetree": "labman.sitetree_migrations"}
 
 # ##### TINYMCE SETTINGS ##################################
 

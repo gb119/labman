@@ -20,7 +20,7 @@ dependencies:
   - django-photologue
   - django-simple-file-handler
   - psycopg2
-  - django-sitetree
+  - django-sitetree>=1.20
   - django-bootstrap5
   - django-extra-views
   - simple_html_table
