@@ -70,7 +70,9 @@
         </div>
         <nav id="mainmenu" class="container-lg mainmenu navbar bg-light navbar-expand" role="navigation">
             <div class="container-fluid navbar-inner">
-                {% sitetree_menu from "menu" include "trunk" template "sitetree/menu_bootstrap5.html" %}
+                {% with extra_class_ul="flex-grow-1" %}
+                    {% sitetree_menu from "menu" include "trunk" template "sitetree/menu_bootstrap5.html" %}
+                {% endwith %}
             </div>
         </nav>
         <div class="offcanvas offcanvas-start" tabindex="-1" id="sitemenu" aria-labelled-by="sitemenulabel">
