@@ -1,0 +1,49 @@
+{% extends "admin/base.html" %}
+{% load i18n static jazzmin %}
+
+{# Jazzmin 4.4 sidebar with the brand linked to the site home page. #}
+{% block nav-sidebar %}
+    {% if jazzmin_settings.show_sidebar %}
+        {% get_side_menu as side_menu_list %}
+
+        <aside data-enable-persistence="true" class="app-sidebar {{ jazzmin_ui.sidebar_classes }} shadow" id="jazzy-sidebar"{% if jazzmin_ui.sidebar_theme %} data-bs-theme="{{ jazzmin_ui.sidebar_theme }}"{% endif %}>
+            <div class="sidebar-brand {{ jazzmin_ui.brand_classes }}">
+                <a href="{% url 'home' %}" class="brand-link" id="jazzy-logo">
+                    <img src="{% static jazzmin_settings.site_logo %}" alt="{{ jazzmin_settings.site_header }} Logo" class="{{ jazzmin_settings.site_logo_classes }} brand-image opacity-75 shadow">
+                    <span class="brand-text fw-light">{{ jazzmin_settings.site_brand }}</span>
+                </a>
+            </div>
+
+            <div class="sidebar-wrapper">
+                <nav class="mt-2" aria-label="{% trans 'Main navigation' %}">
+                    <ul class="nav sidebar-menu flex-column {{ jazzmin_ui.sidebar_list_classes }}" data-lte-toggle="treeview" data-accordion="false" id="navigation">
+
+                        <li class="nav-item">
+                            <a href="{% url 'admin:index' %}" class="nav-link">
+                                <i class="nav-icon fas fa-th-large"></i>
+                                <p>{% trans 'Dashboard' %}</p>
+                            </a>
+                        </li>
+
+                        {% if jazzmin_settings.navigation_expanded %}
+                            {% for group in side_menu_list %}
+                                {% if group.children %}
+                                    <li class="nav-header">{{ group.name }}</li>
+                                    {% for item in group.children %}
+                                        {% include "jazzmin/includes/side_menu_item.html" %}
+                                    {% endfor %}
+                                {% else %}
+                                    {% include "jazzmin/includes/side_menu_item.html" with item=group %}
+                                {% endif %}
+                            {% endfor %}
+                        {% else %}
+                            {% for item in side_menu_list %}
+                                {% include "jazzmin/includes/side_menu_item.html" %}
+                            {% endfor %}
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+        </aside>
+    {% endif %}
+{% endblock nav-sidebar %}
