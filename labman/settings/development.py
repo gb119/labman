@@ -33,6 +33,12 @@ LOGIN_URL = "core_login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "core_login"
 
+# The Entra URLconf needs identifiers even when using local password login.
+ENTRA_AUTH = {
+    **ENTRA_AUTH,
+    **{key: ENTRA_AUTH[key] or "unconfigured" for key in ("CLIENT_ID", "TENANT_ID", "RELYING_PARTY_ID", "AUDIENCE")},
+}
+
 
 # ##### APPLICATION CONFIGURATION #########################
 

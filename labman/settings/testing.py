@@ -59,6 +59,7 @@ DEFAULT_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.flatpages",
     "django.contrib.sessions",
+    "django_entra_auth",
     "django.contrib.sites",
     "django.contrib.messages",
     "django.contrib.staticfiles",
@@ -136,6 +137,7 @@ MEDIA_URL = "/media/"
 
 ALLOWED_HOSTS = ["*"]
 
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_AGE = 7 * 24 * 3600
 
@@ -187,17 +189,14 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 
-# ##### ADFS AUTHENTICATION SETTINGS ######################
-# Mock settings required so that django_auth_adfs.config can be instantiated
-# at URL-conf load time without raising ImproperlyConfigured.
-# ADFS authentication is not used in tests (only ModelBackend is active).
-# Providing TENANT_ID causes the package to skip its required-field validation loop.
-AUTH_ADFS = {
+# The Entra URLconf requires settings even when tests use local authentication.
+ENTRA_AUTH = {
     "TENANT_ID": "ci-mock-tenant-id",
     "CLIENT_ID": "ci-mock-client-id",
+    "CLIENT_SECRET": "ci-mock-client-secret",
     "AUDIENCE": "ci-mock-audience",
     "RELYING_PARTY_ID": "ci-mock-relying-party-id",
-    "CLAIM_MAPPING": {"first_name": "given_name", "last_name": "family_name", "email": "email"},
+    "STORE_OBO_TOKEN": True,
 }
 
 # ##### LOGGING CONFIGURATION #############################

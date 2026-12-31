@@ -42,7 +42,6 @@ dependencies:
   - django-extensions
   - djhtml
   - whitenoise=6.6.0
-  - django-auth-adfs
   - pyjwt
   - anaconda-client
   - nh3
@@ -119,6 +118,7 @@ dependencies:
   - xlsxwriter
   - django-mptt
   - pip:
+      - django-entra-auth==1.16.1
       - django-jazzmin==4.4.0
       - django-htmx-views==0.1.0
 prefix: /usr/lib/miniconda3/envs/django

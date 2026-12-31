@@ -43,12 +43,12 @@ dependencies:
   - django-mptt
   - djhtml
   - whitenoise=6.6.0
-  - django-auth-adfs
   - pyjwt
   - anaconda-client
   - nh3
   - django-easy-pdf3
   - pygraphviz
   - pip:
+      - django-entra-auth==1.16.1
       - django-jazzmin==4.4.0
 prefix: /usr/lib/miniconda3/envs/django

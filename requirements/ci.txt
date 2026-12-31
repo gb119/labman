@@ -25,7 +25,7 @@ django-tinymce
 whitenoise
 
 # Authentication
-django-auth-adfs
+django-entra-auth==1.16.1
 PyJWT
 
 # REST framework

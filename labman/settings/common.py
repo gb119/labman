@@ -1,6 +1,7 @@
 """Provide common functionality for the labman.settings package."""
 
 # Python imports
+import os
 import socket
 import sys
 from pathlib import Path
@@ -90,6 +91,7 @@ DEFAULT_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.flatpages",
     "django.contrib.sessions",
+    "django_entra_auth",
     "django.contrib.sites",
     "django.contrib.messages",
     "django.contrib.staticfiles",
@@ -121,6 +123,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "labman_utils.backend.LeedsTokenLifecycleMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.contrib.flatpages.middleware.FlatpageFallbackMiddleware",
@@ -209,6 +212,7 @@ CSRF_TRUSTED_ORIGINS = [f"https://{x}" for x in ALLOWED_HOSTS]
 
 # #### Session Settings
 
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_AGE = 7 * 24 * 360  # keep sessions open all week
 
@@ -278,6 +282,7 @@ LOGGING = {
     "formatters": {"verbose": {"format": "%(asctime)s %(levelname)-8s [%(name)s:%(lineno)s] %(message)s"}},
     "loggers": {
         "": {"handlers": ["file", "debugging"], "level": "DEBUG", "propagate": True},
+        "django_entra_auth": {"level": "INFO"},
         "auth": {"handlers": ["file"], "level": "INFO", "propagate": True},
         "django.request": {"handlers": ["mail_admins"], "level": "ERROR", "propagate": True},
         "django.security": {"handlers": ["mail_admins"], "level": "ERROR", "propagate": True},
@@ -300,18 +305,25 @@ DEFAULT_FROM_EMAIL = f"no-reply@{DNS_NAME}"
 ##########################################################################
 AUTH_USER_MODEL = "accounts.Account"
 
-LOGIN_URL = "django_auth_adfs:login"
+LOGIN_URL = "django_entra_auth:login"
 LOGIN_REDIRECT_URL = "/accounts/me/"
 
 AUTHENTICATION_BACKENDS = [
-    "labman_utils.backend.LeedsAdfsBaseBackend",
+    "labman_utils.backend.LeedsEntraBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
 
-AUTH_ADFS = {
-    # "RELYING_PARTY_ID": "your-adfs-RPT-name",
-    # "CA_BUNDLE": "/path/to/ca-bundle.pem",
-    "CLAIM_MAPPING": {"first_name": "given_name", "last_name": "family_name", "email": "email"},
+ENTRA_CLIENT_ID = os.environ.get("ENTRA_CLIENT_ID")
+ENTRA_AUTH = {
+    "CLIENT_ID": ENTRA_CLIENT_ID,
+    "CLIENT_SECRET": os.environ.get("ENTRA_CLIENT_SECRET"),
+    "TENANT_ID": os.environ.get("ENTRA_TENANT_ID"),
+    "RELYING_PARTY_ID": os.environ.get("ENTRA_RELYING_PARTY_ID", ENTRA_CLIENT_ID),
+    "AUDIENCE": os.environ.get("ENTRA_AUDIENCE", ENTRA_CLIENT_ID),
+    "VERSION": "v1.0",
+    "CREATE_NEW_USERS": False,
+    "GROUPS_CLAIM": None,
+    "STORE_OBO_TOKEN": True,
 }
 
 ###### REST framework settings ###########################

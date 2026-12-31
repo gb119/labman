@@ -54,7 +54,7 @@ class IsAuthenticaedViewMixin(UserPassesTestMixin):
             If the test fails, users are redirected to the login URL.
 
             The login URL is taken from Django's ``LOGIN_URL`` setting so production
-            requests enter the configured ADFS authentication flow.
+            requests enter the configured Entra authentication flow.
 
 
     Examples:

@@ -37,7 +37,7 @@ urlpatterns = [
     path("private-file-pseudo-directory-path/", include("django_simple_file_handler.urls")),
     path("api/", include(api)),  # main api module exports a urlpatterns
     path("api-auth/", include("rest_framework.urls")),  # Needed by REST framework for user authentication
-    path("oauth2/", include("django_auth_adfs.urls")),  # Autrhentication via Duo
+    path("oauth2/", include("django_entra_auth.urls")),
     path("riaradh/", admin.site.urls),
     path(f"htmx_views/", include(f"htmx_views.urls")),
 ]

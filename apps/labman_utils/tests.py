@@ -18,7 +18,7 @@ class TestIsAuthenticatedViewMixin:
     """Tests for redirects from views that require authentication."""
 
     def test_uses_configured_login_url(self):
-        """Anonymous requests are sent into the configured ADFS flow."""
+        """Anonymous requests are sent into the configured Entra flow."""
         # Django imports
         from django.contrib.auth.models import AnonymousUser
         from django.http import HttpResponse
@@ -38,7 +38,7 @@ class TestIsAuthenticatedViewMixin:
         request = RequestFactory().get("/protected/")
         request.user = AnonymousUser()
 
-        with override_settings(LOGIN_URL="django_auth_adfs:login"):
+        with override_settings(LOGIN_URL="django_entra_auth:login"):
             response = ProtectedView.as_view()(request)
 
         assert response.status_code == 302

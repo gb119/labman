@@ -75,7 +75,7 @@ compliance with laboratory safety protocols.
 - **Account system**: Extended user accounts with laboratory-specific attributes
 - **Research groups**: Organise users into research groups
 - **Role hierarchy**: Trainee, User, Advanced User, Instructor, and Manager roles
-- **Microsoft authentication**: Integration with Microsoft ADFS/Azure AD via OAuth2
+- **Microsoft authentication**: Microsoft Entra ID sign-in via OAuth 2.0
 
 ### Safety and Compliance
 
@@ -100,7 +100,7 @@ compliance with laboratory safety protocols.
 - **Framework**: Django 4.x
 - **Database**: PostgreSQL with PostGIS support
 - **Python**: 3.13
-- **Authentication**: Microsoft ADFS via django-auth-adfs
+- **Authentication**: Microsoft Entra ID via django-entra-auth
 - **Frontend**: Bootstrap 5, HTMX for dynamic interactions
 - **Tree structures**: django-mptt for hierarchical models
 - **Static files**: WhiteNoise for efficient static file serving
@@ -203,11 +203,16 @@ DATABASES = {
 
 ### Microsoft Authentication
 
-Configure ADFS/Azure AD in settings:
+Configure the Entra app registration with the Labman web redirect URI `https://<labman-host>/oauth2/callback`
+and the delegated Microsoft Graph `User.Read` permission. Keep Labman's API configured as the resource for sign-in.
 
-- Set up application registration in Azure AD
-- Configure redirect URIs
-- Add credentials to secrets.py
+Set `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, and `ENTRA_CLIENT_SECRET` in the Labman service environment.
+Set `ENTRA_RELYING_PARTY_ID` or `ENTRA_AUDIENCE` if the API resource identifier or access-token audience
+differs from the client ID.
+
+Labman stores the encrypted delegated Graph token in its database-backed Django session. Server-side code can
+retrieve it with `request.token_storage.get_session_obo_access_token(request)`. Existing Entra users sign in again
+after upgrading so Django can create a session with the new backend and token.
 
 ## Usage
 
